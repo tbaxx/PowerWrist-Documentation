@@ -1,115 +1,220 @@
 openapi: 3.0.3
 info:
-  title: PowerWrist - OpenAPI 3.0
-  contact:
-    email: theo@autoscale.click
+  title: PowerWrist backend API
+  version: 1.2.1
   license:
-    name: Apache 2.0
-    url: http://www.apache.org/licenses/LICENSE-2.0.html
-  version: 1.1.0
+    name: MIT
+  description: |
+    The JSON contract shared by the PowerWrist iPhone and Apple Watch clients.
+    This is a documentation revision, not a negotiated wire-protocol version.
+
+    Implement both methods at the exact URL configured in the app. The / path
+    below is illustrative: replace the server and path with your actual endpoint.
+    Each newly opened screen makes a request, including input and result screens.
+    Input-screen responses supply continuation items before input is submitted.
+    A continuation item's ID is not added to state.
+
+    Only HTTP 200 is accepted as success. The client request timeout is 10 seconds.
+    Error response bodies are not displayed. See docs/protocol.md for navigation
+    semantics that cannot be expressed by the JSON schemas alone.
+servers:
+  - url: https://api.example.com
+    description: Example origin; replace this and the / path with your endpoint
+security:
+  - {}
+  - ApiKeyAuth: []
 paths:
   /:
     get:
-      tags:
-        - Prompt
-      summary: Get the initial prompt
+      operationId: getInitialPrompts
+      summary: Load the root menu
+      description: |
+        Sent with no request body for an empty interaction history.
+        The client may repeat this request on Home or Reload.
       responses:
         '200':
-          description: Successful operation
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Prompt'
+          $ref: '#/components/responses/Prompts'
+        '401':
+          $ref: '#/components/responses/Failure'
+        '403':
+          $ref: '#/components/responses/Failure'
+        default:
+          $ref: '#/components/responses/Failure'
     post:
-      tags:
-        - Prompt
-      summary: Post the current state and receive the next prompt
+      operationId: postState
+      summary: Load the next screen using the complete current history
+      description: |
+        Used for menus, input-screen continuations, and final results. Each
+        choice appends its ID; each input appends its value instead of the
+        continuation item's ID. Which screen is opened is determined by the
+        previously selected or used item's nextPrompt, not this response.
+        Validate the full path and authorize any action before execution.
       requestBody:
-        description: The current state represented as a list of strings. Each string is the ID of a selected choice, user-entered text, a user-selected integer (as a string), user's location (as "latitude,longitude" string), an empty string for confirmations, or a string containing '&'-separated sorted IDs for multiple choice selections.
+        required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/State'
-        required: true
+            examples:
+              inputScreenEntry:
+                summary: Load the temperature input's continuation item
+                value: [temperature]
+              integerSubmission:
+                value: [temperature, '22']
+              confirmation:
+                value: [restart, '']
+              multipleChoice:
+                summary: Selected raw IDs a&b and c+d
+                value: [features, 'a%26b&c+d']
+              location:
+                value: [check_in, '59.3293,18.0686']
       responses:
         '200':
-          description: Successful operation
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Prompt'
+          $ref: '#/components/responses/Prompts'
         '400':
-          description: Bad Request (e.g., invalid state format)
+          $ref: '#/components/responses/Failure'
+        '401':
+          $ref: '#/components/responses/Failure'
+        '403':
+          $ref: '#/components/responses/Failure'
+        default:
+          $ref: '#/components/responses/Failure'
 components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: |
+        Illustrative optional authentication. The user can configure one header
+        name and complete value, sent on both GET and POST. Change this scheme
+        to match your backend. Whether authentication is required is a backend
+        decision; the protocol also supports an unauthenticated endpoint.
+  responses:
+    Prompts:
+      description: |
+        Prompt array interpreted by the screen being loaded. Return one
+        continuation item for text, integer, location, or confirmation input.
+        A result screen displays only the first item's text.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Prompt'
+          examples:
+            menu:
+              value:
+                - id: temperature
+                  text: Set temperature
+                  icon: thermometer.medium
+                  nextPrompt: integer
+                  nextPromptTitle: Temperature
+                  nextPromptMessage: Choose a value from 0 to 100.
+                  nextPromptInitialValue: 21
+            continuation:
+              summary: Input submission will open a result screen
+              value:
+                - id: submit_temperature
+                  text: Continue
+            result:
+              value:
+                - id: temperature_result
+                  text: Temperature set to 22.
+    Failure:
+      description: |
+        Any status other than 200 is a client-visible HTTP failure. The response
+        body format is backend-defined and is not rendered by PowerWrist.
   schemas:
     State:
       type: array
+      minItems: 1
       items:
         type: string
-      description: >
-        An array of strings representing the sequence of user interactions:
-        - Prompt IDs for `choice` selections.
-        - Entered text for `text` prompts (potentially encrypted).
-        - Entered integer as a string for `integer` prompts.
-        - Entered location as "latitude,longitude" string for `location` prompts.
-        - An empty string (`""`) for `confirm` prompts.
-        - A string of '&'-separated, sorted prompt IDs for `multiChoice` selections (e.g., "item1&item3&item4").
+      description: |
+        Complete current interaction history. Empty history uses GET instead.
+        Values are choice IDs, text (possibly an encryption envelope), decimal
+        integer strings in 0-100, latitude,longitude strings, empty strings for
+        confirmations, or multiple-choice selections. For multiple choice,
+        raw IDs are sorted, individually percent-encoded, and joined with &.
+        Split on & before decoding each ID once; preserve literal plus signs.
+        Continuation item IDs are not appended.
     Prompt:
       type: array
+      description: |
+        Successful response body. An empty array displays an empty state and
+        offers no continuation on input screens. Use distinct item IDs within
+        each response.
       items:
-        type: object
-        properties:
-          id:
+        $ref: '#/components/schemas/PromptItem'
+    PromptItem:
+      type: object
+      required: [id, text]
+      description: |
+        A displayed item or continuation descriptor, depending on the current
+        screen. Unknown object fields are ignored by the client; unknown
+        nextPrompt or nextPromptProperties enum values fail decoding.
+        Optional fields may be omitted or null.
+      properties:
+        id:
+          type: string
+          description: Item identifier; appended to state only for choice selection.
+        text:
+          type: string
+          description: Display text, or an encryption envelope when encrypted is true.
+        icon:
+          type: string
+          nullable: true
+          example: thermometer.medium
+          description: Optional SF Symbol name.
+        encrypted:
+          type: boolean
+          nullable: true
+          default: false
+          description: |
+            If true, text and every non-null nextPromptTitle and
+            nextPromptMessage must each be encrypted separately as
+            Base64(IV):Base64(ciphertext), using AES-128-CBC and PKCS#7 padding.
+            Other fields remain unencrypted. Missing or null means false.
+        nextPrompt:
+          type: string
+          nullable: true
+          enum: [choice, text, integer, location, confirm, multiChoice, null]
+          description: |
+            Screen to open when continuing from this item. Omission or null
+            opens a result screen, which makes a final POST. On multiChoice,
+            the original first option controls continuation, even if unselected.
+            Navigation fields in a result-screen response are not followed.
+        nextPromptProperties:
+          type: array
+          nullable: true
+          items:
             type: string
-            description: Unique identifier for this prompt item/choice.
-          text:
-            type: string
-            description: Display text for the item (can be encrypted).
-          icon:
-            type: string
-            description: Optional SF Symbol name for an icon.
-          encrypted:
-            type: boolean
-            default: false
-            description: If true, `text`, `nextPromptTitle`, and `nextPromptMessage` are expected to be encrypted (Base64(IV):Base64(Ciphertext)).
-          nextPrompt:
-            type: string
-            enum:
-            - choice
-            - text
-            - integer
-            - location
-            - confirm
-            - multiChoice
-            description: Specifies the type of prompt to display next after selecting this item. Omit for a final result display.
-          nextPromptProperties:
-            type: array
-            items:
-              type: string
-              enum:
-              - encryptText
-              - requireNonEmptyText
-            description: Flags influencing the behavior of the *next* prompt (currently only applicable if nextPrompt is 'text').
-          nextPromptTitle:
-            type: string
-            description: Optional title for the next screen (can be encrypted). Defaults to the current item's text if omitted.
-          nextPromptMessage:
-            type: string
-            description: Optional informational message displayed on the next screen (can be encrypted).
-          nextPromptInitialValue:
-            type: integer
-            nullable: true
-            default: 0
-            example: 21
-            description: >
-              Optional initial value for the next integer prompt. Set this on the
-              same item as nextPrompt 'integer'; ignored for other prompt types.
-              Omitted or null values start at zero. The stepper accepts 0-100;
-              initial values outside that range are clamped to the nearest limit.
-              Applied once when the prompt opens, so reloading does not reset user
-              edits. Remains a JSON integer (or null) even when encrypted is true.
-              The selected value is still submitted as a decimal string in State.
-              Older app versions ignore this field and continue starting at zero.
-        required:
-          - id
-          - text
+            enum: [encryptText, requireNonEmptyText]
+          description: |
+            Applies to the next text screen. encryptText requires field
+            encryption of the submitted text; missing or invalid keys block
+            submission. requireNonEmptyText blocks only a zero-length string,
+            without trimming whitespace.
+        nextPromptTitle:
+          type: string
+          nullable: true
+          description: |
+            Next screen title; absent or null uses this item's text.
+            Must be encrypted when supplied and encrypted is true.
+        nextPromptMessage:
+          type: string
+          nullable: true
+          description: |
+            Context for the next screen. Must be encrypted when supplied
+            and encrypted is true.
+        nextPromptInitialValue:
+          type: integer
+          nullable: true
+          default: 0
+          example: 21
+          description: |
+            Initial value for the next integer screen. Put this on the item
+            opening the input, not its continuation. Omission or null starts
+            at zero. Values outside 0-100 are clamped; the field is applied
+            once when the screen opens. Other screen types ignore it.
+            Remains a JSON integer or null when encrypted is true.
+            The submitted value is a decimal string in State.

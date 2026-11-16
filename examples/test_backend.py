@@ -1,0 +1,163 @@
+"""Contract and flow checks for the reference backend, using loopback HTTP."""
+
+import http.client
+import json
+import threading
+import unittest
+from http.server import ThreadingHTTPServer
+
+from backend import ENDPOINT, MAX_BODY_BYTES, decode_selected_ids, make_handler
+
+API_KEY = "test-only-token"
+
+
+class BackendTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(API_KEY))
+        cls.thread = threading.Thread(
+            target=cls.server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True
+        )
+        cls.thread.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.thread.join(timeout=2)
+
+    def request(self, method="GET", body=None, headers=None, path=ENDPOINT):
+        connection = http.client.HTTPConnection(*self.server.server_address, timeout=2)
+        try:
+            connection.request(method, path, body=body, headers=headers or {})
+            response = connection.getresponse()
+            payload = json.loads(response.read())
+            return response.status, dict(response.getheaders()), payload
+        finally:
+            connection.close()
+
+    def post(self, state):
+        status, headers, payload = self.request(
+            "POST", json.dumps(state).encode("utf-8"),
+            {"X-API-Key": API_KEY, "Content-Type": "application/json"},
+        )
+        self.assertEqual(status, 200, payload)
+        self.assertTrue(headers["Content-Type"].startswith("application/json"))
+        self.assertIsInstance(payload, list)
+        self.assertTrue(payload)
+        for item in payload:
+            self.assertIsInstance(item["id"], str)
+            self.assertIsInstance(item["text"], str)
+        return payload
+
+    def test_root_menu_has_all_six_screen_types_and_a_direct_result(self):
+        status, headers, items = self.request(headers={"X-API-Key": API_KEY})
+        self.assertEqual(status, 200)
+        self.assertEqual(headers["Cache-Control"], "no-store")
+        self.assertEqual({item.get("nextPrompt") for item in items},
+                         {None, "choice", "text", "integer", "location", "confirm", "multiChoice"})
+        self.assertEqual(len(items), len({item["id"] for item in items}))
+        temperature = next(item for item in items if item["id"] == "temperature")
+        self.assertEqual(temperature["nextPromptInitialValue"], 21)
+
+    def test_complete_input_paths_use_values_instead_of_continuation_ids(self):
+        cases = [
+            ("note", "Remember milk", "Note preview: Remember milk"),
+            ("temperature", "22", "Simulation: temperature set to 22."),
+            ("check_in", "59.3293,18.0686", "Location preview: 59.3293, 18.0686."),
+            ("restart", "", "Restart simulation complete."),
+        ]
+        for action, value, expected_text in cases:
+            with self.subTest(action=action):
+                continuation = self.post([action])
+                self.assertEqual(len(continuation), 1)
+                self.assertNotIn("nextPrompt", continuation[0])
+                result = self.post([action, value])
+                self.assertEqual(result[0]["text"], expected_text)
+                status, _, _ = self.request(
+                    "POST", json.dumps([action, continuation[0]["id"], value]),
+                    {"X-API-Key": API_KEY, "Content-Type": "application/json"},
+                )
+                self.assertEqual(status, 400)
+
+    def test_confirmation_entry_describes_action_without_claiming_completion(self):
+        self.assertEqual(self.post(["restart"])[0]["text"],
+                         "Simulate restarting the service?")
+
+    def test_choice_path_and_direct_result(self):
+        self.assertEqual({item["id"] for item in self.post(["rooms"])}, {"kitchen", "office"})
+        self.assertEqual(self.post(["rooms", "kitchen"])[0]["text"],
+                         "Kitchen: all systems ready.")
+        self.assertEqual(self.post(["status"])[0]["text"], "Example service is available.")
+
+    def test_multiple_choice_with_special_ids_and_unselected_first_option(self):
+        options = self.post(["features"])
+        self.assertEqual(options[0]["id"], "a&b")
+        self.assertNotIn("nextPrompt", options[0])
+        self.assertEqual(self.post(["features", "a%26b&c+d"])[0]["text"],
+                         "Selected: Feature A & B, Feature C + D.")
+        self.assertEqual(self.post(["features", "plain"])[0]["text"],
+                         "Selected: Plain feature.")
+
+    def test_selection_decoding_splits_first_and_decodes_once(self):
+        self.assertEqual(decode_selected_ids("a%2526b&a%26b&c+d&Hej%20%F0%9F%91%8B"),
+                         ["a%26b", "a&b", "c+d", "Hej 👋"])
+        for value in ("", "plain&", "plain&plain", "%", "%GG", "%FF"):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    decode_selected_ids(value)
+
+    def test_invalid_paths_types_and_values_are_rejected(self):
+        invalid = [
+            None, {}, [], ["unknown"], ["temperature", 22], ["temperature", True],
+            ["temperature", "-1"], ["temperature", "101"], ["temperature", "21.5"],
+            ["temperature", " 22"], ["temperature", "٢٢"], ["temperature", "22", "extra"],
+            ["rooms", "bedroom"], ["restart", "yes"], ["note", ""], ["note", "   "],
+            ["note", "x" * 501], ["check_in", "NaN,0"], ["check_in", "0,inf"],
+            ["check_in", "91,0"], ["check_in", "0,-181"], ["check_in", "0,0,0"],
+            ["features", "unknown"], ["features", ""], ["features", "plain&plain"],
+        ]
+        for state in invalid:
+            with self.subTest(state=state):
+                status, _, _ = self.request(
+                    "POST", json.dumps(state),
+                    {"X-API-Key": API_KEY, "Content-Type": "application/json"},
+                )
+                self.assertEqual(status, 400)
+
+    def test_integer_and_coordinate_boundaries(self):
+        for value in ("0", "100"):
+            self.post(["temperature", value])
+        for value in ("-90,-180", "90,180", "0,0"):
+            self.post(["check_in", value])
+
+    def test_missing_and_wrong_authentication_fail_on_both_methods(self):
+        for method in ("GET", "POST"):
+            for headers in ({}, {"X-API-Key": "wrong"}):
+                with self.subTest(method=method, headers=headers):
+                    self.assertEqual(self.request(method, headers=headers)[0], 401)
+
+    def test_header_names_are_case_insensitive(self):
+        self.assertEqual(self.request(headers={"x-api-key": API_KEY})[0], 200)
+
+    def test_invalid_json_and_content_type(self):
+        self.assertEqual(self.request("POST", b"not json",
+                         {"X-API-Key": API_KEY, "Content-Type": "application/json"})[0], 400)
+        self.assertEqual(self.request("POST", b"[]", {"X-API-Key": API_KEY})[0], 415)
+
+    def test_body_limit_and_invalid_length(self):
+        headers = {"X-API-Key": API_KEY, "Content-Type": "application/json"}
+        self.assertEqual(self.request("POST", b"x" * (MAX_BODY_BYTES + 1), headers)[0], 413)
+        self.assertEqual(self.request("POST", b"", headers)[0], 413)
+        self.assertEqual(self.request("POST", b"", dict(headers, **{"Content-Length": "bad"}))[0], 400)
+
+    def test_wrong_path_is_not_a_redirect(self):
+        self.assertEqual(self.request(headers={"X-API-Key": API_KEY}, path="/")[0], 404)
+
+    def test_repeated_final_requests_are_stable_in_the_simulation(self):
+        state = ["temperature", "22"]
+        self.assertEqual(self.post(state), self.post(state))
+
+
+if __name__ == "__main__":
+    unittest.main()
