@@ -3,8 +3,9 @@
 [Back to the guide](../README.md)
 
 PowerWrist can encrypt selected display fields and submitted text values using a
-shared AES key. This is optional and independent of HTTP authentication. Use
-HTTPS for every deployed endpoint, including those using field encryption.
+shared AES key. This is optional and independent of HTTP authentication.
+PowerWrist enforces **HTTPS with TLS 1.3 minimum** for every endpoint, including
+those using field encryption.
 
 ## Key and envelope
 
@@ -127,8 +128,16 @@ proof of authenticity. PyCryptodome describes this limitation in its
 [classic-mode documentation](https://www.pycryptodome.org/src/cipher/classic).
 
 Field encryption leaves routing metadata and other state values visible to
-systems that can inspect the HTTP payload. HTTPS and backend authorization
-remain necessary. Reject invalid encrypted input with a uniform failure response;
-avoid exposing padding details or recording keys, authentication values,
-coordinates, or user input in logs. Changing the cipher mode or adding fields
-to the envelope would require coordinated client support.
+systems that can inspect the HTTP payload. HTTPS (TLS 1.3 minimum) and backend
+authorization remain necessary. Reject invalid encrypted input with a uniform
+failure response; avoid exposing padding details or recording keys,
+authentication values, coordinates, or user input in logs. Changing the cipher
+mode or adding fields to the envelope would require coordinated client support.
+
+### Cryptographic inventory
+
+| Surface | Mechanism | Post-quantum / compliance notes |
+| --- | --- | --- |
+| Backend transport | HTTPS, TLS 1.3 minimum (`URLSession`) | Client enforces HTTPS-only URLs and TLS 1.3 minimum; iOS/watchOS 26.6 negotiates hybrid PQC key exchange (`X25519MLKEM768`) when supported by the server. Backend TLS termination and PKI certificates must be configured separately. |
+| Optional field encryption | AES-128-CBC with PKCS#7 padding (`CommonCrypto`) | 16-byte shared key, random 16-byte IV per field, unauthenticated (no MAC). Uses AES-128 rather than CNSA 2.0 AES-256. |
+| Sync & distribution | CloudKit, WatchConnectivity, Apple code signing | Managed by Apple OS and distribution infrastructure. |

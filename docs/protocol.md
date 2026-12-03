@@ -10,6 +10,7 @@ The `/` path in [OpenAPI](../openapi.yaml) represents that configured endpoint.
 
 | Property | Contract |
 | --- | --- |
+| Transport | HTTPS with TLS 1.3 minimum (client rejects `http://` and TLS 1.2) |
 | Initial request | `GET`, with no request body |
 | Subsequent requests | `POST`, with `Content-Type: application/json` |
 | POST body | A JSON array of strings containing the complete current path |
