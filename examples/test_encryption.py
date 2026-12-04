@@ -11,24 +11,30 @@ if HAS_CRYPTO:
 
 KEY_B64 = "AAECAwQFBgcICQoLDA0ODw=="
 KEY = bytes(range(16))
+KEY_256_B64 = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+KEY_256 = bytes(range(32))
 IV = bytes(range(16, 32))
-# Independently generated with OpenSSL AES-128-CBC and default PKCS#7 padding.
+# Independently generated with OpenSSL AES-128-CBC / AES-256-CBC and default PKCS#7 padding.
 ENVELOPE = "EBESExQVFhcYGRobHB0eHw==:stjJlvaQN/K1XKNWJHKUPw=="
+ENVELOPE_256 = "EBESExQVFhcYGRobHB0eHw==:Ag1zTlHEqTA5CXrFdhft2w=="
 
 
 @unittest.skipUnless(HAS_CRYPTO, "Install pycryptodome for optional encryption checks")
 class EncryptionTests(unittest.TestCase):
     def test_known_answer_decrypts_to_utf8_text(self):
         self.assertEqual(decrypt_text(load_key(KEY_B64), ENVELOPE), "PowerWrist ✓")
+        self.assertEqual(decrypt_text(load_key(KEY_256_B64), ENVELOPE_256), "PowerWrist ✓")
 
     def test_known_answer_encrypts_with_the_fixture_iv(self):
         with patch("encryption.os.urandom", return_value=IV):
             self.assertEqual(encrypt_text(KEY, "PowerWrist ✓"), ENVELOPE)
+            self.assertEqual(encrypt_text(KEY_256, "PowerWrist ✓"), ENVELOPE_256)
 
     def test_round_trips_empty_unicode_and_block_boundaries(self):
-        for text in ("", "a" * 15, "a" * 16, "a" * 17, "Hej 👋 Ελληνικά 日本語"):
-            with self.subTest(text=text):
-                self.assertEqual(decrypt_text(KEY, encrypt_text(KEY, text)), text)
+        for key in (KEY, KEY_256):
+            for text in ("", "a" * 15, "a" * 16, "a" * 17, "Hej 👋 Ελληνικά 日本語"):
+                with self.subTest(key_bytes=len(key), text=text):
+                    self.assertEqual(decrypt_text(key, encrypt_text(key, text)), text)
 
     def test_every_encryption_uses_a_fresh_iv(self):
         envelopes = [encrypt_text(KEY, "same text") for _ in range(8)]
@@ -55,9 +61,11 @@ class EncryptionTests(unittest.TestCase):
 
     def test_key_validation_matches_settings(self):
         self.assertEqual(load_key(KEY_B64), KEY)
+        self.assertEqual(load_key(KEY_256_B64), KEY_256)
         for encoded in ("not base64!", "", base64.b64encode(b"x" * 15).decode(),
                         base64.b64encode(b"x" * 24).decode(),
-                        base64.b64encode(b"x" * 32).decode()):
+                        base64.b64encode(b"x" * 31).decode(),
+                        base64.b64encode(b"x" * 33).decode()):
             with self.subTest(encoded=encoded):
                 with self.assertRaises(ValueError):
                     load_key(encoded)

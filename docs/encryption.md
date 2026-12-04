@@ -9,14 +9,15 @@ those using field encryption.
 
 ## Key and envelope
 
-Configure the same **16-byte (128-bit), Base64-encoded AES key** in PowerWrist
-Settings and your backend. The key is shared through your configuration process,
-not sent to the backend in protocol requests. Generate a random key; do not use a
-password's UTF-8 bytes or reuse the HTTP authentication token as the AES key.
+Configure the same **32-byte (256-bit, recommended)** or **16-byte (128-bit)**,
+Base64-encoded AES key in PowerWrist Settings and your backend. The key is
+shared through your configuration process, not sent to the backend in protocol
+requests. Generate a random key; do not use a password's UTF-8 bytes or reuse
+the HTTP authentication token as the AES key.
 
 | Setting | Required format |
 | --- | --- |
-| Cipher | AES-128-CBC |
+| Cipher | AES-256-CBC (32-byte key, recommended) or AES-128-CBC (16-byte key) |
 | Plaintext encoding | UTF-8 |
 | Padding | PKCS#7, 16-byte block size |
 | IV | Fresh cryptographically random 16 bytes for **each field encryption** |
@@ -83,7 +84,7 @@ PyCryptodome. Install it in a virtual environment from the repository root:
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install pycryptodome
-export POWERWRIST_AES_KEY="$(python3 -c 'import base64, os; print(base64.b64encode(os.urandom(16)).decode())')"
+export POWERWRIST_AES_KEY="$(python3 -c 'import base64, os; print(base64.b64encode(os.urandom(32)).decode())')"
 .venv/bin/python examples/encryption.py
 .venv/bin/python -m unittest discover -s examples -p 'test_*.py' -v
 ```
@@ -102,12 +103,23 @@ The helpers follow PyCryptodome's
 [CBC API](https://www.pycryptodome.org/src/cipher/classic#cbc-mode) and
 [padding API](https://www.pycryptodome.org/src/util/util#crypto-util-padding-module).
 
-## Interoperability fixture
+## Interoperability fixtures
 
-Use this public, synthetic fixture to check your implementation. It uses UTF-8
-text and PKCS#7 padding, with ciphertext independently generated using OpenSSL.
-The [encryption tests](../examples/test_encryption.py) check both directions
-against it.
+Use these public, synthetic fixtures to check your implementation. Both use
+UTF-8 text and PKCS#7 padding, with ciphertexts independently generated using
+OpenSSL. The [encryption tests](../examples/test_encryption.py) check both
+directions against them.
+
+### AES-256-CBC (recommended)
+
+| Component | Value |
+| --- | --- |
+| Key, Base64 | `AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=` |
+| IV, hex | `101112131415161718191a1b1c1d1e1f` |
+| Plaintext | `PowerWrist ✓` |
+| Envelope | `EBESExQVFhcYGRobHB0eHw==:Ag1zTlHEqTA5CXrFdhft2w==` |
+
+### AES-128-CBC (legacy)
 
 | Component | Value |
 | --- | --- |
@@ -116,7 +128,7 @@ against it.
 | Plaintext | `PowerWrist ✓` |
 | Envelope | `EBESExQVFhcYGRobHB0eHw==:stjJlvaQN/K1XKNWJHKUPw==` |
 
-The fixed key and IV are for compatibility testing only. Encrypting that text
+The fixed keys and IV are for compatibility testing only. Encrypting that text
 normally will produce a different envelope because the IV is random.
 
 ## Security boundaries
@@ -139,5 +151,5 @@ mode or adding fields to the envelope would require coordinated client support.
 | Surface | Mechanism | Post-quantum / compliance notes |
 | --- | --- | --- |
 | Backend transport | HTTPS, TLS 1.3 minimum (`URLSession`) | Client enforces HTTPS-only URLs and TLS 1.3 minimum; iOS/watchOS 26.6 negotiates hybrid PQC key exchange (`X25519MLKEM768`) when supported by the server. Backend TLS termination and PKI certificates must be configured separately. |
-| Optional field encryption | AES-128-CBC with PKCS#7 padding (`CommonCrypto`) | 16-byte shared key, random 16-byte IV per field, unauthenticated (no MAC). Uses AES-128 rather than CNSA 2.0 AES-256. |
+| Optional field encryption | AES-256-CBC or AES-128-CBC with PKCS#7 padding (`CommonCrypto`) | 32-byte (AES-256, CNSA 2.0 key size, recommended) or 16-byte (AES-128, legacy) shared key, random 16-byte IV per field, unauthenticated (no MAC). |
 | Sync & distribution | CloudKit, WatchConnectivity, Apple code signing | Managed by Apple OS and distribution infrastructure. |

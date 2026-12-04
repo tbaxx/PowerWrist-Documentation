@@ -26,8 +26,9 @@ requested actions.
    requires authentication, enter its header name and complete header value.
    Save the settings and verify the connection on each device you intend to use.
 4. Leave the encryption key empty for an integration without field encryption.
-   If you enable it, configure the same Base64-encoded 16-byte key in the app and
-   backend. See [Encryption](docs/encryption.md).
+   If you enable it, configure the same Base64-encoded 32-byte (AES-256,
+   recommended) or 16-byte (AES-128) key in the app and backend. See
+   [Encryption](docs/encryption.md).
 
 Use HTTPS with a certificate trusted by the devices. The watch must be able to
 reach the endpoint through its available network connection; a development

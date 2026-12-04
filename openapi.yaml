@@ -172,7 +172,8 @@ components:
           description: |
             If true, text and every non-null nextPromptTitle and
             nextPromptMessage must each be encrypted separately as
-            Base64(IV):Base64(ciphertext), using AES-128-CBC and PKCS#7 padding.
+            Base64(IV):Base64(ciphertext), using AES-256-CBC (32-byte key) or
+            AES-128-CBC (16-byte key) and PKCS#7 padding.
             Other fields remain unencrypted. Missing or null means false.
         nextPrompt:
           type: string

@@ -27,7 +27,7 @@ In particular, distinguish raw `a&b` from raw `a%26b`, which are submitted as
 `a%26b` and `a%2526b` respectively. Split before decoding, decode once, and
 preserve literal plus signs.
 
-For encryption, use the [known-answer fixture](encryption.md#interoperability-fixture)
+For encryption, use the [known-answer fixtures](encryption.md#interoperability-fixtures)
 as well as round trips. Test empty strings, Unicode, optional title/message
 fields, malformed envelopes, and missing or invalid keys. Do not assume every
 tampered envelope or wrong key can be detected by CBC.

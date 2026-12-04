@@ -8,16 +8,19 @@ from Crypto.Cipher import AES
 from Crypto.Util.Padding import pad, unpad
 
 
+VALID_KEY_SIZES = (16, 32)
+
+
 def load_key(encoded: str) -> bytes:
     key = base64.b64decode(encoded, validate=True)
-    if len(key) != 16:
-        raise ValueError("PowerWrist Settings requires a 16-byte AES key")
+    if len(key) not in VALID_KEY_SIZES:
+        raise ValueError("PowerWrist Settings requires a 16-byte (AES-128) or 32-byte (AES-256) AES key")
     return key
 
 
 def check_key(key: bytes):
-    if len(key) != 16:
-        raise ValueError("Expected a 16-byte AES key")
+    if len(key) not in VALID_KEY_SIZES:
+        raise ValueError("Expected a 16-byte (AES-128) or 32-byte (AES-256) AES key")
 
 
 def encrypt_text(key: bytes, text: str) -> str:
@@ -57,7 +60,7 @@ def encrypt_item(key: bytes, item: dict) -> dict:
 def main():
     encoded_key = os.environ.get("POWERWRIST_AES_KEY", "")
     if not encoded_key:
-        raise SystemExit("Set POWERWRIST_AES_KEY to a Base64-encoded 16-byte key.")
+        raise SystemExit("Set POWERWRIST_AES_KEY to a Base64-encoded 32-byte (AES-256) or 16-byte (AES-128) key.")
     key = load_key(encoded_key)
     item = {"id": "encrypted_result", "text": "Example encrypted result."}
     print(json.dumps([encrypt_item(key, item)]))
