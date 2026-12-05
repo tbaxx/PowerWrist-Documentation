@@ -87,7 +87,7 @@ Error response bodies are not displayed by the client.
 
 This repository documents the backend integration contract and provides sample
 code. It does not require access to the PowerWrist app source or its build tools.
-The existing [privacy policy](docs/index.html) is maintained separately from the
+The existing [privacy policy](https://tbaxx.github.io/PowerWrist-Documentation/) is maintained separately from the
 developer guide.
 
 Documentation and examples are available under the [MIT license](LICENSE).
