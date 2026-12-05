@@ -79,7 +79,9 @@ submissions: the protocol supplies no request ID or exactly-once guarantee.
 
 The client accepts only HTTP `200` as success and uses a 10-second request timeout.
 Return one item for a final result; the result screen displays only the first
-item's text. Error response bodies are not displayed by the client.
+item's text, rendering inline Markdown (`**bold**`, `*italic*`, `` `code` ``,
+and `[links](https://...)` on iOS/iPadOS) while preserving newlines (`\n`).
+Error response bodies are not displayed by the client.
 
 ## Repository scope
 

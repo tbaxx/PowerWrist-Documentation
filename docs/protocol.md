@@ -253,6 +253,14 @@ For a root menu item `status` with no `nextPrompt`, selecting it sends
 `["status"]`; the returned first item's text is the displayed status.
 Returning `nextPrompt` in that result response does not resume navigation.
 
+On iPhone, iPad, and Apple Watch, the result screen renders inline Markdown in
+`text` while preserving explicit newlines (`\n`), supporting `**bold**`,
+`*italic*`, `` `code` ``, `~~strikethrough~~`, and `[links](https://...)`
+(tappable on iOS and iPadOS). Plain text continues to work unchanged, and older
+clients display the raw string safely. Keep block-level Markdown (headings,
+tables, fenced code blocks) out of result text, as only inline syntax is
+interpreted.
+
 ## Validation, errors, and repeated requests
 
 Validate the history's length, allowed IDs, value formats, and authorization
