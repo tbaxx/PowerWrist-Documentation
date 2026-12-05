@@ -5,157 +5,199 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PowerWrist Privacy Policy</title>
     <style>
-        body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Open Sans", "Helvetica Neue", sans-serif; line-height: 1.6; padding: 20px; max-width: 800px; margin: auto; color: #333; }
-        h1 { color: #111; border-bottom: 2px solid #007aff; padding-bottom: 10px; }
-        h2 { color: #222; margin-top: 30px; border-bottom: 1px solid #ccc; padding-bottom: 5px; }
-        h3 { color: #444; margin-top: 20px; }
-        p, li { color: #555; }
-        ul { margin-left: 20px; list-style-type: disc; }
-        strong { color: #000; }
-        code { background-color: #f4f4f4; padding: 2px 4px; border-radius: 4px; font-family: "SF Mono", "Consolas", "Menlo", monospace; }
-        a { color: #007aff; text-decoration: none; }
-        a:hover { text-decoration: underline; }
-        .container { background-color: #fff; padding: 25px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
-        .last-updated { font-size: 0.9em; color: #666; margin-bottom: 20px; }
-        .warning { background-color: #fff3cd; color: #856404; padding: 10px 15px; border: 1px solid #ffeeba; border-radius: 4px; margin-top: 15px; margin-bottom: 15px;}
+        :root {
+            color-scheme: light dark;
+            --bg: #f6f7f9;
+            --surface: #ffffff;
+            --text: #22262a;
+            --muted: #57606a;
+            --heading: #111418;
+            --border: #e1e4e8;
+            --accent: #007aff;
+            --callout-bg: #f0f6ff;
+            --callout-border: #b6d4fe;
+            --warning-bg: #fff8e6;
+            --warning-border: #f2d388;
+            --warning-text: #6e4f00;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg: #111315;
+                --surface: #1b1f23;
+                --text: #d8dee4;
+                --muted: #9aa4ae;
+                --heading: #f3f6f9;
+                --border: #2f353b;
+                --accent: #4da3ff;
+                --callout-bg: #162436;
+                --callout-border: #284b73;
+                --warning-bg: #2b2312;
+                --warning-border: #6b531b;
+                --warning-text: #f3d27a;
+            }
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            line-height: 1.65;
+            margin: 0;
+            padding: 24px 16px;
+            background: var(--bg);
+            color: var(--text);
+        }
+        main {
+            max-width: 760px;
+            margin: 0 auto;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 32px 28px;
+        }
+        h1 {
+            margin: 0 0 6px;
+            font-size: 1.9rem;
+            color: var(--heading);
+            border-bottom: 2px solid var(--accent);
+            padding-bottom: 10px;
+        }
+        .last-updated {
+            margin: 0 0 24px;
+            font-size: 0.92rem;
+            color: var(--muted);
+        }
+        h2 {
+            margin: 28px 0 10px;
+            font-size: 1.25rem;
+            color: var(--heading);
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 6px;
+        }
+        h3 {
+            margin: 18px 0 6px;
+            font-size: 1.03rem;
+            color: var(--heading);
+        }
+        p {
+            margin: 0 0 12px;
+        }
+        ul {
+            margin: 0 0 14px;
+            padding-left: 22px;
+        }
+        li {
+            margin-bottom: 6px;
+        }
+        a {
+            color: var(--accent);
+            text-decoration: none;
+        }
+        a:hover {
+            text-decoration: underline;
+        }
+        .summary {
+            background: var(--callout-bg);
+            border: 1px solid var(--callout-border);
+            border-radius: 8px;
+            padding: 14px 16px;
+            margin: 18px 0 24px;
+        }
+        .summary p:last-child,
+        .warning p:last-child {
+            margin-bottom: 0;
+        }
+        .warning {
+            background: var(--warning-bg);
+            border: 1px solid var(--warning-border);
+            color: var(--warning-text);
+            border-radius: 8px;
+            padding: 14px 16px;
+            margin: 14px 0 16px;
+        }
+        @media (max-width: 600px) {
+            main {
+                padding: 22px 18px;
+            }
+        }
     </style>
 </head>
 <body>
-    <div class="container">
+    <main>
         <h1>PowerWrist Privacy Policy</h1>
-        <p class="last-updated">Last Updated: June 1, 2025</p>
+        <p class="last-updated">Last updated: December 5, 2026</p>
 
-        <h2>Introduction</h2>
-        <p>Welcome to PowerWrist. This Privacy Policy describes how PowerWrist (referred to as "the App," "we," "us," or "our") handles your information. PowerWrist consists of a watchOS application and an iOS companion application designed to interact with a backend API that <strong>you configure</strong>. By default, and for demonstration purposes, the App uses a pre-configured demo endpoint hosted on Amazon Web Services (AWS) until you specify your own. This policy applies to both the iOS companion app and the watchOS app (including its complication).</p>
-        <p>By using the App, you agree to the collection, use, and sharing of your information as described in this Privacy Policy. <strong>We, the developers of PowerWrist, do not collect, process, or store your personal data for our own purposes.</strong> The App primarily facilitates communication between your Apple Watch and a backend service of your choice (or our demo service), acting as a conduit for data.</p>
-        <p>This policy is intended to be compliant with various international data protection regulations, including the General Data Protection Regulation (GDPR) for users in the European Economic Area (EEA).</p>
+        <div class="summary">
+            <p><strong>At a glance:</strong> PowerWrist does not require an account, contains no ads, analytics, or third-party tracking, and does not collect or sell your personal data. The app connects your iPhone, iPad, and Apple Watch directly to a backend service that you choose and control.</p>
+        </div>
 
-        <h2>Information We Collect and How We Use It</h2>
-        <p>The App handles different types of information, primarily based on your configuration and interactions. We do not sell any of your information.</p>
-
-        <h3>1. User-Provided Configuration Data</h3>
-        <p>This information is entered by you in the PowerWrist iOS companion app to set up communication with your desired backend service.</p>
+        <h2>1. Scope and Responsibility</h2>
+        <p>This Privacy Policy explains how PowerWrist (the iPhone, iPad, and Apple Watch apps, including the watch face complication, Shortcuts actions, and Spotlight integration) handles information.</p>
         <ul>
-            <li><strong>Backend Endpoint URL:</strong> The URL for the API your PowerWrist watch app will interact with.
-                <div class="warning">
-                    <strong>Demo Endpoint:</strong> If you leave this blank, the App will use a pre-configured demo endpoint hosted on Amazon Web Services (AWS) for demonstration purposes.
-                    <ul>
-                        <li>The demo endpoint implementation <strong>does not actively store any information</strong> sent to it.</li>
-                        <li>We are putting great effort into ensuring that all relevant logging in the underlying AWS services for this demo endpoint is turned off or minimized to the greatest extent possible to avoid incidental capture of interaction data.</li>
-                        <li><strong>We strongly encourage you to avoid entering any personal or sensitive information while using the demo endpoint.</strong></li>
-                        <li>Please switch to your own backend service as soon as possible for any non-demonstration use.</li>
-                    </ul>
-                </div>
-            </li>
-            <li><strong>Encryption Key:</strong> An optional 32-byte (AES-256) or 16-byte (AES-128) AES key (Base64 encoded) you provide for encrypting communication with your backend and decrypting responses. This is entered into a secure field on iOS.</li>
-            <li><strong>Authentication Details:</strong> Optional HTTP header name (e.g., <code>x-api-key</code>) and corresponding value for authenticating with your backend. The header value is entered into a secure field on iOS.</li>
-            <li><strong>Complication Icon Name:</strong> An optional SF Symbol name (e.g., <code>bolt.fill</code>) you choose for the watch face complication.</li>
-        </ul>
-        <p><strong>How Configuration Data is Used and Stored:</strong></p>
-        <ul>
-            <li>This configuration is stored locally on your device using CoreData.</li>
-            <li>It is synced via Apple's CloudKit to your private iCloud account for backup and to be available across your devices signed in with the same Apple ID. We do not have access to this data.</li>
-            <li>It is transmitted from the iOS app to the watchOS app using Apple's WatchConnectivity framework.</li>
-            <li>The Complication Icon Name is also saved to a shared UserDefaults App Group on the watch for the complication to access.</li>
+            <li><strong>PowerWrist developer:</strong> Responsible for the app itself and, if you choose to try it, the public demo endpoint. Contact: <a href="mailto:powerwrist-support@tbal.info">powerwrist-support@tbal.info</a>.</li>
+            <li><strong>Your configured backend:</strong> Once you configure your own backend URL, PowerWrist sends your prompt interactions directly to that service at your direction. You (or the operator of that backend) are the independent data controller for any data processed there.</li>
+            <li><strong>Apple platform services:</strong> Features such as iCloud sync, WatchConnectivity, Spotlight search, and Apple Shortcuts are provided by Apple and governed by your device settings and Apple's Privacy Policy.</li>
         </ul>
 
-        <h3>2. User Interaction Data (WatchOS App)</h3>
-        <p>This is data generated as you interact with the prompts presented by your configured backend (or the demo backend) on the PowerWrist watchOS app.</p>
-        <ul>
-            <li><strong>Responses to Prompts:</strong> Your selections from choices, text you input, integers you select, multiple choices you pick, or confirmations you provide.</li>
-            <li><strong>Location Data:</strong> If a prompt from your configured backend requires location, and <strong>only if you grant explicit consent through the OS-level permission prompt</strong>, the App will collect your current GPS coordinates (latitude and longitude) using CoreLocation. This data is collected solely for the purpose of fulfilling the request from your configured backend for that specific prompt.</li>
-            <li><strong>State Information:</strong> A sequence of prompt IDs and your inputs that the App sends to your configured backend to determine subsequent prompts or results. If text input is configured for encryption by your backend and you have provided an encryption key, it will be encrypted before being included in the state.</li>
-        </ul>
-        <p><strong>How User Interaction Data is Used:</strong></p>
-        <ul>
-            <li>This data is sent directly to the <strong>backend API endpoint you have configured</strong> (or the AWS-hosted demo endpoint if none is configured by you) to fetch subsequent prompts or display final results. Please refer to the warning above regarding the demo endpoint and data privacy.</li>
-        </ul>
+        <h2>2. Information the App Handles</h2>
 
-        <h3>3. Data from Your Configured Backend (WatchOS App)</h3>
-        <p>The App receives information from your configured backend API (or the demo backend):</p>
+        <h3>Settings and Configuration</h3>
+        <p>On iPhone or iPad, you can configure:</p>
         <ul>
-            <li><strong>Prompts and Content:</strong> This includes text, icons, type of next prompt, and other instructional data. If flagged as encrypted by your backend and an encryption key is configured in the App, this data (specifically `text`, `nextPromptTitle`, and `nextPromptMessage` fields) is decrypted using the provided key before display.</li>
+            <li>Your backend endpoint URL (HTTPS).</li>
+            <li>An optional encryption key for end-to-end field encryption with your backend.</li>
+            <li>An optional authentication header name and value.</li>
+            <li>An optional watch face complication icon (iPhone only).</li>
         </ul>
-        <p><strong>How Backend Data is Used:</strong></p>
-        <ul>
-            <li>To display prompts and information to you on your Apple Watch according to the logic defined by your configured backend.</li>
-        </ul>
+        <p>These settings are stored locally on your device, synced across your own devices through your private iCloud account, and sent directly from your iPhone to a paired Apple Watch. The complication icon name is shared locally on your Apple Watch with the PowerWrist watch face complication. The PowerWrist developer has no access to your settings.</p>
 
-        <h2>Lawful Basis for Processing (for EEA Users)</h2>
-        <p>If you are in the European Economic Area (EEA), our processing of your information is based on the following:
+        <h3>Prompt Interactions and Optional Location</h3>
+        <p>When you run prompts on iPhone, iPad, or Apple Watch—directly in the app or via Apple Shortcuts—your choices and inputs (such as text, numbers, confirmations, or selections) are sent directly to your configured backend so it can return the next prompt or final result.</p>
+        <p>If a backend prompt requests your location, PowerWrist asks for your explicit permission through the system location prompt and reads your current GPS coordinates only to fulfill that specific prompt. PowerWrist does not track your location in the background.</p>
+
+        <div class="warning">
+            <p><strong>Public Demo Endpoint:</strong> If you leave the backend URL empty, PowerWrist uses a public demo endpoint hosted by us on Amazon Web Services (AWS) so you can preview how the app works. The demo endpoint is stateless, does not intentionally store interaction data, and is configured to minimize logging. Even so, please do not enter personal or sensitive information while using the demo endpoint, and configure your own backend for regular use.</p>
+        </div>
+
+        <h3>On-Device Spotlight Search and Shortcuts</h3>
         <ul>
-            <li><strong>Your Consent:</strong> When you provide configuration data (like backend URL, encryption key, authentication details, complication icon) through the iOS app, you consent to its storage on your device, its synchronization via CloudKit, and its transfer to your Apple Watch for the App to function as you've configured. When a prompt from your configured backend requires location data, we will only process this data if you grant explicit consent through the iOS permission request.</li>
-            <li><strong>Performance of a Contract (User Request):</strong> When you interact with the watchOS app, the transmission of your inputs (choices, text, location data upon consent, etc.) to your configured backend (or the demo backend) is done at your request to enable the dynamic functionality of the App based on your backend's design.</li>
-            <li><strong>Our Legitimate Interests:</strong> We do not process your personal data for our own legitimate interests beyond providing the basic functionality of the demo endpoint, which is designed to be stateless. The App is designed to process data locally or send it to services *you* control or choose.</li>
+            <li><strong>Root prompt cache and Spotlight:</strong> When you configure a custom backend, PowerWrist caches your root-level prompt titles locally on your device so you can launch them from Spotlight search (on iPhone and iPad) and the <em>Open Prompt</em> action in Apple Shortcuts. Demo endpoint prompts are never cached or indexed in Spotlight. Changing or clearing your backend clears or replaces the previous backend's cached prompts and Spotlight entries.</li>
+            <li><strong>Building shortcuts:</strong> If you use <em>Create Shortcut</em> on iPhone or iPad and tap <em>Copy State</em>, the flow's captured inputs are placed on your device clipboard at your request. Any shortcuts you create in Apple's Shortcuts app are stored and synced by Apple's Shortcuts app under your device and iCloud settings.</li>
         </ul>
 
-        <h2>Information Sharing and Disclosure</h2>
-        <p>We do not share your information with any third parties for their own purposes. Sharing occurs only as necessary to provide the App's functionality as directed by you, or as required by law.</p>
+        <h2>3. Legal Bases Under the GDPR (EU/EEA)</h2>
+        <p>For users in the European Union and European Economic Area, PowerWrist handles data on the following legal bases under Article 6(1) of the GDPR:</p>
         <ul>
-            <li><strong>Your Configured Backend API / Demo Endpoint:</strong> The core functionality of the App involves sending your interaction data (including prompt responses and, if authorized, location data) to the backend API endpoint that <em>you specify</em> in the iOS app's configuration.
-                <div class="warning">
-                    <strong>Demo Endpoint Usage:</strong> If no backend is configured by you, interactions are sent to our AWS-hosted demo endpoint. As stated, this demo endpoint is designed not to actively store your information, and we strive to minimize any logging. However, <strong>you are advised to avoid sending personal or sensitive data to the demo endpoint and should configure your own trusted backend for any regular use.</strong>
-                </div>
-                For any backend you configure, <strong>you are the controller of this data once it leaves the App to your backend, and you are responsible for ensuring that backend service's privacy practices meet your requirements and applicable laws.</strong> We act as a data processor only on your behalf to transmit this data to the backend you have configured.
-            </li>
-            <li><strong>Apple Services:</strong>
-                <ul>
-                    <li><strong>CloudKit:</strong> Your app configuration data is stored in your private iCloud account via CloudKit. This data is subject to Apple's privacy policy. We do not have access to your CloudKit data. Apple may transfer and store this data in servers worldwide, in accordance with their policies.</li>
-                    <li><strong>WatchConnectivity:</strong> Configuration data is transferred locally between your iOS device and Apple Watch.</li>
-                </ul>
-            </li>
-            <li><strong>Legal Requirements:</strong> We may disclose your information if required by law, subpoena, or other legal process.</li>
+            <li><strong>Performance of a requested service (Art. 6(1)(b)):</strong> Storing your configuration on-device, syncing it via your iCloud account and to your Apple Watch, indexing your custom root prompts locally, and transmitting your prompt inputs to your chosen backend (or to the demo endpoint when you choose to try it).</li>
+            <li><strong>Consent (Art. 6(1)(a)):</strong> Accessing your GPS location when requested by a backend prompt. You can deny or revoke location access at any time in your device's system Settings.</li>
         </ul>
-        <p><strong>PowerWrist developers do not have access to, collect, or store any of the data you process through the app (configuration, interactions, or data from your backend), except for the highly transient, non-stored, and minimally-logged processing by the public demo endpoint if you choose to use it.</strong> We do not sell your data.</p>
 
-        <h2>International Data Transfers</h2>
-        <p>The App itself does not transfer your data internationally to its own servers, as it does not operate any beyond the AWS-hosted demo endpoint.</p>
-        <p>However, by using the App, your data may be transferred internationally as follows:</p>
+        <h2>4. Data Sharing and International Transfers</h2>
+        <p>We do not sell your data and do not share it with advertisers, analytics providers, or other third parties. Data leaves your device only in the following cases:</p>
         <ul>
-            <li><strong>To Your Configured Backend:</strong> If the backend API you configure is hosted in a different country, your interaction data will be transferred to that country. You are responsible for this transfer.</li>
-            <li><strong>To the Demo Endpoint:</strong> The demo endpoint is hosted on AWS, which has servers globally. Interaction data with the demo endpoint will be processed in the AWS region where the demo service is deployed.</li>
-            <li><strong>Via Apple's CloudKit:</strong> If you use iCloud for syncing configuration data, Apple may store this data on servers located outside your country of residence. This is governed by Apple's terms and privacy policy.</li>
+            <li><strong>Your configured backend:</strong> Sent directly to the server you specify, which may be located outside the EU/EEA depending on where you host it.</li>
+            <li><strong>Public demo endpoint (only if no backend is configured):</strong> Processed transiently on AWS infrastructure, which may involve processing outside your country of residence.</li>
+            <li><strong>Apple iCloud:</strong> Your configuration is synced via your private iCloud account in accordance with Apple's privacy terms and data transfer safeguards.</li>
         </ul>
-        <p>For users in the EEA, if you configure a backend outside the EEA, you are responsible for ensuring that such transfers comply with GDPR requirements (e.g., through an adequacy decision, Standard Contractual Clauses, or other appropriate safeguards if you are the data controller for that backend). Use of the demo endpoint involves AWS infrastructure, which may be outside the EEA; AWS offers mechanisms for GDPR compliance for its services.</p>
 
-        <h2>Data Security</h2>
-        <p>We implement reasonable security measures within the App to help protect your information while it is on your device or in transit to your configured backend.</p>
+        <h2>5. Security and Data Retention</h2>
         <ul>
-            <li><strong>Optional End-to-End Encryption:</strong> The App supports AES-CBC encryption for data exchanged with your configured backend, if you provide an encryption key and your backend supports it. (Note: The public demo endpoint does not use this encryption).</li>
-            <li><strong>Secure Input on iOS:</strong> The iOS companion app uses `SecureField` for sensitive configuration inputs.</li>
-            <li><strong>Local Storage:</strong> Configuration data is stored locally using CoreData.</li>
-            <li><strong>Demo Endpoint:</strong> While we strive to make the demo endpoint secure and stateless, any interaction over the internet carries inherent risks. We encourage using your own, trusted backend for sensitive operations.</li>
+            <li><strong>Transport security:</strong> All backend connections require HTTPS with TLS 1.3.</li>
+            <li><strong>Optional field encryption:</strong> If you configure a 256-bit or 128-bit AES encryption key and your backend enables encryption, flagged prompt content and text inputs are encrypted before transmission and decrypted on your device.</li>
+            <li><strong>Retention:</strong> Configuration data and local caches remain on your device (and configuration in your private iCloud account) until you change or clear your settings or delete the app. The public demo endpoint does not retain interaction data.</li>
         </ul>
-        <p>No electronic transmission or storage can be entirely secure. We cannot guarantee the absolute security of your information, especially data transmitted to/from third-party backend services you configure, or even to the demo endpoint despite our efforts.</p>
 
-        <h2>Data Retention</h2>
-        <p>Your configuration data is stored on your device and in your private CloudKit storage as long as you use the App or until you choose to delete the App or its data. Data sent to your configured backend is subject to that backend's data retention policies. <strong>The demo endpoint is designed not to retain data.</strong></p>
+        <h2>6. Your Rights Under the GDPR</h2>
+        <p>Under EU/EEA data protection law, you have the right to access, rectify, erase, restrict, or object to the processing of your personal data, the right to data portability, and the right to withdraw consent at any time.</p>
+        <p>Because PowerWrist stores your configuration on your own devices and private iCloud account rather than on developer servers, you can exercise these rights directly at any time by editing or clearing Settings in the app, revoking Location permissions in iOS or watchOS Settings, or deleting the app. For data sent to your own backend, contact or manage that backend directly. For questions regarding the app or demo endpoint, contact us at <a href="mailto:powerwrist-support@tbal.info">powerwrist-support@tbal.info</a>.</p>
+        <p>You also have the right to lodge a complaint with your local EU/EEA data protection supervisory authority if you believe your data protection rights have been infringed.</p>
 
-        <h2>Your Data Protection Rights (especially for EEA Users)</h2>
-        <p>Depending on your location and applicable laws, you may have certain rights regarding your personal information. Under GDPR, these include:</p>
-        <ul>
-            <li><strong>The right to access:</strong> You can access your configuration data within the iOS app. Data sent to your backend is under your control via that backend. Interaction data with the demo endpoint is not stored, so access is not applicable in that context.</li>
-            <li><strong>The right to rectification:</strong> You can modify your configuration data within the iOS app.</li>
-            <li><strong>The right to erasure (right to be forgotten):</strong> You can delete configuration data by clearing settings in the app or deleting the app. This will remove local copies and signal CloudKit to remove synced data according to Apple's policies. Data on your configured backend needs to be managed with that backend provider. Data sent to the demo endpoint is not stored, so erasure is not applicable.</li>
-            <li><strong>The right to restrict processing:</strong> You can restrict processing by choosing not to use certain features (e.g., location) or by not using the app, or by not using the demo endpoint.</li>
-            <li><strong>The right to object to processing:</strong> You can object to processing by ceasing to use the app or specific features.</li>
-            <li><strong>The right to data portability:</strong> Your configuration data is accessible to you in the app and through your CloudKit account. You can manually re-enter this data if you wish to "port" it.</li>
-            <li><strong>The right to withdraw consent:</strong> Where processing is based on consent (e.g., location access, providing configuration), you can withdraw consent at any time (e.g., by disabling location services in device settings, clearing configuration).</li>
-        </ul>
-        <p>To exercise these rights regarding data within the App or your CloudKit storage, you can typically manage this through the App's settings or your device/iCloud settings. For data sent to your configured backend, you must contact the administrator of that backend. Regarding the demo endpoint, as no data is stored, these rights primarily apply to your choice not to use it or to be informed about its operation.</p>
+        <h2>7. Children's Privacy</h2>
+        <p>PowerWrist is a developer-oriented utility and is not directed at children under the age of 16 (or the applicable age of digital consent in your EU member state). We do not knowingly collect personal data from children.</p>
 
-        <h2>Children's Privacy</h2>
-        <p>The App is not directed to individuals under the age of 16 (or the relevant age of consent in your jurisdiction for data processing purposes). We do not knowingly collect personal information from children. If we become aware that a child has provided us with personal information directly (which is unlikely given the app's architecture, including the stateless nature of the demo endpoint), we will take steps to delete such information. If you believe that a child has provided personal information to a backend service (including the demo endpoint, though it doesn't store it) through our App, please contact the administrator of that specific backend service (or us, regarding the demo endpoint, so we can reiterate its non-storage policy).</p>
+        <h2>8. Changes to This Policy</h2>
+        <p>We may update this Privacy Policy when the app's features or legal requirements change. Updates will be posted on this page with an updated effective date.</p>
 
-        <h2>Changes to This Privacy Policy</h2>
-        <p>We may update this Privacy Policy from time to time. We will notify you of any changes by posting the new Privacy Policy within the App or on its designated information page (e.g., its App Store page or project repository). You are advised to review this Privacy Policy periodically for any changes. Changes to this Privacy Policy are effective when they are posted.</p>
-
-        <h2>Contact Us</h2>
-        <p>If you have any questions or concerns about this Privacy Policy or our data handling practices, please contact us:</p>
-        <div class="contact-info">
-            <p><strong>PowerWrist Support</strong></p>
-            <p>Email: powerwrist-support@tbal.info</p>
-            </div>
-    </div>
+        <h2>9. Contact</h2>
+        <p>If you have any questions about this Privacy Policy, please contact:<br>
+        <strong>PowerWrist Support</strong> — <a href="mailto:powerwrist-support@tbal.info">powerwrist-support@tbal.info</a></p>
+    </main>
 </body>
 </html>
