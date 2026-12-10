@@ -45,8 +45,10 @@ instead of the continuation item's ID.
 The app uses an empty history for the initial `GET`; it does not send `POST []`
 as part of a normal flow. Home starts a new root load. Do not require an earlier
 request to have created a server session: validate and interpret the full history
-on each POST. Backend storage is still appropriate for user data, authorization,
-and action deduplication.
+on each POST. In particular, PowerWrist's **Run Prompt Flow** Shortcuts action
+sends a completed state array in a single direct `POST` without issuing earlier
+intermediate requests. Backend storage is still appropriate for user data,
+authorization, and action deduplication.
 
 ## Prompt items
 
@@ -54,9 +56,9 @@ Every successful body is an array of these objects:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `id` | string, required | Stable item identifier; use distinct IDs within each response |
+| `id` | string, required | Stable item identifier; use distinct IDs within each response (keep root menu IDs stable across `GET` requests for Shortcuts and Spotlight) |
 | `text` | string, required | Display text, or an encrypted envelope when `encrypted` is true |
-| `icon` | string, optional | SF Symbol name, for example `thermometer.medium` |
+| `icon` | string, optional | SF Symbol name, for example `thermometer.medium`; omit or use `null` rather than `""` |
 | `encrypted` | boolean, optional | Encrypts `text` and any supplied title/message fields; absent or null means false |
 | `nextPrompt` | string, optional | One of the six screen types below; absent or null opens a result screen |
 | `nextPromptProperties` | array of strings, optional | `encryptText` and/or `requireNonEmptyText` for the next text screen |
@@ -69,9 +71,11 @@ Optional fields may be omitted or null. Unknown fields are ignored, but unknown
 missing required field also fail the response. Use the exact case shown here.
 Keep `nextPromptInitialValue` a JSON integer even when `encrypted` is true.
 
-An empty response array is valid but shows an empty state. On an input screen,
-it provides no continuation action. Prefer a nonempty result with useful text
-when there is an outcome to explain.
+An empty response array is valid and shows an empty state on menus, text,
+integer, confirmation, and result screens (location still acquires coordinates
+but offers no continuation action). On any input screen, an empty response
+provides no way to continue. Prefer a nonempty result with useful text when
+there is an outcome to explain.
 
 ## Navigation and continuation items
 
@@ -197,20 +201,24 @@ Validate the range again on the backend.
 ### Location
 
 Use `nextPrompt: "location"` and return one continuation item on entry.
-The client requests location access and acquires a coordinate. The user
-continues to submit a string such as `"59.3293,18.0686"`.
+When the screen opens, the client sends the entry POST while requesting location
+access and acquiring a coordinate. The user continues to submit a string such as
+`"59.3293,18.0686"`.
 
 Parse two finite decimal numbers separated by a comma: latitude first,
 longitude second. Validate latitude in −90…90 and longitude in −180…180.
 There is no accuracy, altitude, or timestamp in the payload. If a coordinate is
-unavailable, the client cannot submit this step. Treat the value as client input,
-not as trusted evidence of presence.
+unavailable—or if the entry response was empty—the client cannot submit this
+step. Treat the value as client input, not as trusted evidence of presence.
 
 ### Confirmation
 
 Use `nextPrompt: "confirm"`. On entry, return one continuation item whose
-`text` describes what the user will confirm. The opening item's
-`nextPromptTitle` and `nextPromptMessage` provide the surrounding context.
+`text` describes what the user will confirm (rendered as plain text, not
+Markdown). The opening item's `nextPromptTitle` sets the navigation title;
+`nextPromptMessage` is displayed above the confirmation card on iPhone and iPad
+only (not on Apple Watch), so put essential confirmation details in the
+continuation item's `text`.
 
 For a menu item `restart`, the entry request is `["restart"]`. Return a
 confirmation description without performing the action. Only the next state,
@@ -252,6 +260,9 @@ request, then return one item with the result in `text`.
 For a root menu item `status` with no `nextPrompt`, selecting it sends
 `["status"]`; the returned first item's text is the displayed status.
 Returning `nextPrompt` in that result response does not resume navigation.
+When the same final state is invoked via PowerWrist's **Run Prompt Flow**
+Shortcuts action, all returned items' `text` values are joined with `\n`—so
+returning a single result item keeps interactive and Shortcuts output identical.
 
 On iPhone, iPad, and Apple Watch, the result screen renders inline Markdown in
 `text` while preserving explicit newlines (`\n`), supporting `**bold**`,

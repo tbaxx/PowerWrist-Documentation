@@ -10,13 +10,13 @@ screen-entry POST and the submission POST for each flow.
 
 | Check | Expected behavior |
 | --- | --- |
-| Initial GET | HTTP 200, JSON array with distinct IDs and required string fields |
+| Initial GET | HTTP 200, JSON array with distinct, stable root IDs and required string fields |
 | Nested choice | Full history retained; only selected choice IDs appended |
 | Text input | Entry returns one continuation; submission appends text without that item's ID |
 | Integer input | Opening item supplies initial value; final value is a decimal string in 0–100 |
 | Confirmation | Entry has no action side effect; submission includes a trailing empty string |
 | Multiple choice | First option controls navigation even when unselected; selection occupies one state element |
-| Location | Entry precedes acquisition; submission has two finite in-range coordinates |
+| Location | Entry precedes submission; submission has two finite in-range coordinates |
 | Final result | Final POST returns one item with user-facing text |
 | Authentication | Applied to both GET and POST; unauthorized actions rejected by the backend |
 | Invalid state | Wrong types, IDs, lengths, values, and unauthorized paths rejected |
@@ -53,6 +53,7 @@ text, credentials entered into prompts, and precise coordinates.
 
 | Symptom | Likely cause and check |
 | --- | --- |
+| Invalid Endpoint / Invalid value for endpoint | Endpoint is not a valid `https://` URL with a host. Plain `http://` URLs are rejected in Settings and at request time. |
 | Invalid HTTP Response code | A non-200 status reached the client. Check routing, authentication, proxy behavior, and backend errors. A 201 or 204 is also rejected. |
 | Invalid JSON payload or a decoding error | Response is not an array, required fields are missing, field types are wrong, or a prompt/property enum value is unsupported. |
 | Invalid value for Prompt / PromptProperty | Check spelling and case against the [protocol enums](protocol.md#prompt-items). |

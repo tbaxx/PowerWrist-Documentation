@@ -214,10 +214,18 @@ can encrypt choice `id` tokens before returning them:
    each, and joins them with `&`. On the backend, split on `&`, URI-decode with
    `urllib.parse.unquote` (preserving `+`, which appears in standard Base64),
    and then decrypt each component.
-4. **Pre-encrypted static root menu:** if a public edge function serves `GET`
-   directly without holding the AES key, store pre-encrypted `text`,
-   `nextPromptTitle`, and `nextPromptMessage` strings in that edge response and
-   keep only opaque numeric root IDs (such as `"1"`, `"2"`) in plaintext.
+4. **Keep root menu IDs stable (for Shortcuts & Spotlight):** PowerWrist caches
+   custom backend root prompts from `GET` for Apple Shortcuts (**Open Prompt**)
+   and iOS/iPadOS Spotlight, matching selected items by `id`. Keep root menu
+   `id` values stable and opaque (such as `"1"`, `"2"`), and encrypt sub-level
+   choice IDs instead. If a public edge function serves `GET` directly without
+   holding the AES key, store pre-encrypted `text`, `nextPromptTitle`, and
+   `nextPromptMessage` strings in that edge response.
+5. **Shortcuts replay compatibility:** PowerWrist's **Create Shortcut** helper
+   on iPhone and iPad captures the exact final `state` array (including any
+   backend-encrypted choice IDs) so **Run Prompt Flow** can replay it in a
+   single `POST`. Ensure encrypted choice IDs remain valid on future requests
+   rather than tying them to an ephemeral per-session nonce.
 
 See [Encryption](encryption.md#security-boundaries) for the cipher format and
 important caveats (AES-CBC is unauthenticated, so always validate decrypted

@@ -1,9 +1,9 @@
 # PowerWrist backend developer guide
 
 Build one HTTP endpoint that drives a sequence of choices, inputs, and results
-in PowerWrist on iPhone and Apple Watch. Both clients use the same JSON protocol.
-Your backend owns the flow, validates the submitted history, and performs the
-requested actions.
+in PowerWrist on iPhone, iPad, and Apple Watch. All clients use the same JSON
+protocol. Your backend owns the flow, validates the submitted history, and
+performs the requested actions.
 
 ## Start here
 
@@ -24,9 +24,10 @@ requested actions.
    configured URL directly.
 2. Return HTTP `200` with a JSON **array of prompt items**. Every item requires
    string `id` and `text` fields.
-3. In the iPhone app's Settings, enter the full endpoint URL. If your backend
-   requires authentication, enter its header name and complete header value.
-   Save the settings and verify the connection on each device you intend to use.
+3. In the iPhone or iPad app's Settings, enter the full endpoint URL. If your
+   backend requires authentication, enter its header name and complete header
+   value. Save the settings and verify the connection on each device you intend
+   to use.
 4. Leave the encryption key empty for an integration without field encryption.
    If you enable it, configure the same Base64-encoded 32-byte (AES-256,
    recommended) or 16-byte (AES-128) key in the app and backend. See

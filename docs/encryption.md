@@ -72,6 +72,10 @@ For a menu item `secure_note`, the requests are:
 
 Earlier encrypted values remain in later state arrays. Do not decrypt the
 whole request body or infer encryption merely from the presence of a colon.
+PowerWrist's **Run Prompt Flow** Shortcuts action can also encrypt specified
+1-based positions in a submitted `State` array with the same AES-CBC envelope
+before sending.
+
 Choice IDs, integers, confirmations, locations, and multiple-choice values are
 not encrypted by `encryptText`. However, because PowerWrist treats choice `id`
 values as opaque strings, a backend can encrypt choice IDs itself (with a fresh

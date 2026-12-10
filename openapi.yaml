@@ -5,7 +5,7 @@ info:
   license:
     name: MIT
   description: |
-    The JSON contract shared by the PowerWrist iPhone and Apple Watch clients.
+    The JSON contract shared by the PowerWrist iPhone, iPad, and Apple Watch clients.
     This is a documentation revision, not a negotiated wire-protocol version.
 
     Implement both methods at the exact URL configured in the app. The / path
@@ -164,7 +164,7 @@ components:
           type: string
           nullable: true
           example: thermometer.medium
-          description: Optional SF Symbol name.
+          description: Optional SF Symbol name. Omit or use null when no symbol is desired (avoid an empty string).
         encrypted:
           type: boolean
           nullable: true
