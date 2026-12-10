@@ -11,6 +11,27 @@ from urllib.parse import unquote
 ENDPOINT = "/powerwrist"
 MAX_BODY_BYTES = 16_384
 FEATURES = {"a&b": "Feature A & B", "c+d": "Feature C + D", "plain": "Plain feature"}
+DEVICES_PAGE_SIZE = 3
+PAGE_TOKEN_RE = re.compile(r"^page:([1-9]\d*)$")
+DEFAULT_DEVICE_SORT = "name"
+DEVICE_SORT_OPTIONS = (
+    ("name", "Name (A–Z)", "Name (A–Z)", "textformat.abc"),
+    ("battery", "Lowest battery", "Battery (Lowest)", "battery.25"),
+    ("status", "Offline first", "Status (Offline first)", "exclamationmark.triangle"),
+)
+DEVICE_SORT_BY_KEY = {
+    key: (short_label, menu_label, icon)
+    for key, short_label, menu_label, icon in DEVICE_SORT_OPTIONS
+}
+DEVICES = (
+    {"id": "hallway_sensor", "name": "Hallway Sensor", "room": "hallway", "status": "online", "battery": 84},
+    {"id": "kitchen_lamp", "name": "Kitchen Lamp", "room": "kitchen", "status": "online", "battery": None},
+    {"id": "porch_camera", "name": "Porch Camera", "room": "porch", "status": "offline", "battery": 12},
+    {"id": "office_thermostat", "name": "Office Thermostat", "room": "office", "status": "online", "battery": 45},
+    {"id": "garage_sensor", "name": "Garage Sensor", "room": "garage", "status": "offline", "battery": 5},
+    {"id": "balcony_plug", "name": "Balcony Plug", "room": "balcony", "status": "online", "battery": None},
+)
+DEVICES_BY_ID = {device["id"]: device for device in DEVICES}
 
 
 def result(item_id: str, text: str) -> list[dict]:
@@ -21,6 +42,8 @@ def menu() -> list[dict]:
     return [
         {"id": "rooms", "text": "Room status", "nextPrompt": "choice",
          "nextPromptTitle": "Choose a room"},
+        {"id": "devices", "text": "Browse devices", "icon": "list.bullet",
+         "nextPrompt": "choice", "nextPromptTitle": "Devices"},
         {"id": "note", "text": "Preview a note", "nextPrompt": "text",
          "nextPromptTitle": "Note", "nextPromptMessage": "Enter a short note.",
          "nextPromptProperties": ["requireNonEmptyText"]},
@@ -49,11 +72,114 @@ def decode_selected_ids(value: str) -> list[str]:
     return selected
 
 
+def device_sort_key(device: dict, sort_by: str):
+    tiebreaker = (device["name"].lower(), device["id"])
+    if sort_by == "battery":
+        battery = device["battery"]
+        return ((battery is None, battery if battery is not None else 0), tiebreaker)
+    if sort_by == "status":
+        return (0 if device["status"] == "offline" else 1, tiebreaker)
+    return tiebreaker
+
+
+def build_device_sort_menu(current_sort: str) -> list[dict]:
+    return [
+        {
+            "id": f"sort:{key}",
+            "text": menu_label,
+            "icon": "checkmark.circle.fill" if key == current_sort else icon,
+            "nextPrompt": "choice",
+            "nextPromptTitle": "Devices",
+        }
+        for key, _short_label, menu_label, icon in DEVICE_SORT_OPTIONS
+    ]
+
+
+def build_devices_page(page: int, sort_by: str) -> list[dict]:
+    ordered = sorted(DEVICES, key=lambda device: device_sort_key(device, sort_by))
+    start = page * DEVICES_PAGE_SIZE
+    end = start + DEVICES_PAGE_SIZE
+    page_items = ordered[start:end]
+
+    prompts: list[dict] = []
+    if page == 0 and page_items:
+        short_label = DEVICE_SORT_BY_KEY[sort_by][0]
+        prompts.append({
+            "id": "sort",
+            "text": f"Sort: {short_label}",
+            "icon": "arrow.up.arrow.down",
+            "nextPrompt": "choice",
+            "nextPromptTitle": "Sort By",
+            "nextPromptMessage": "Choose sort order",
+        })
+
+    for device in page_items:
+        metadata = []
+        if device["battery"] is not None:
+            metadata.append(f'{device["battery"]}%')
+        metadata.append(device["status"])
+        prompts.append({
+            "id": device["id"],
+            "text": f'{device["name"]} [{" · ".join(metadata)}]',
+            "icon": "exclamationmark.triangle" if device["status"] == "offline" else "checkmark.circle.fill",
+            "nextPromptTitle": device["name"],
+        })
+
+    if end < len(ordered):
+        next_page = page + 1
+        prompts.append({
+            "id": f"page:{next_page}",
+            "text": f"More devices (page {next_page + 1})…",
+            "icon": "ellipsis.circle",
+            "nextPrompt": "choice",
+            "nextPromptTitle": f"Devices (Page {next_page + 1})",
+        })
+
+    return prompts
+
+
+def process_devices_state(tail: list[str]) -> list[dict]:
+    page = 0
+    sort_by = DEFAULT_DEVICE_SORT
+    while tail:
+        page_match = PAGE_TOKEN_RE.match(tail[0])
+        if page_match:
+            page = int(page_match.group(1))
+            tail = tail[1:]
+            continue
+        if tail[0] == "sort":
+            if len(tail) == 1:
+                return build_device_sort_menu(sort_by)
+            if tail[1].startswith("sort:") and tail[1][5:] in DEVICE_SORT_BY_KEY:
+                sort_by = tail[1][5:]
+                page = 0
+                tail = tail[2:]
+                continue
+        break
+
+    if not tail:
+        return build_devices_page(page, sort_by)
+    if len(tail) == 1 and tail[0] in DEVICES_BY_ID:
+        device = DEVICES_BY_ID[tail[0]]
+        lines = [
+            f'**{device["name"]}**',
+            f'Room: `{device["room"]}`',
+            f'Status: {device["status"]}',
+        ]
+        if device["battery"] is not None:
+            lines.append(f'Battery: {device["battery"]}%')
+        return result("device_result", "\n".join(lines))
+    raise ValueError("Invalid devices state")
+
+
 def process_state(state: object) -> list[dict]:
     """Validate the entire path. No requests in this sample change external data."""
     if (not isinstance(state, list) or not state
             or not all(isinstance(item, str) for item in state)):
         raise ValueError("State must be a nonempty array of strings")
+
+    if state[0] == "devices":
+        return process_devices_state(state[1:])
 
     if state == ["status"]:
         return result("status_result", "Example service is available.")

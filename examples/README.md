@@ -4,7 +4,8 @@
 
 [backend.py](backend.py) is a Python 3.10+ reference backend with no third-party
 dependencies. It demonstrates all six prompt types, a direct result, a
-continuation response before input, header authentication, and state validation.
+continuation response before input, pagination and in-list sorting, header
+authentication, and state validation.
 All actions are simulations; it does not persist notes, change devices, or
 restart services.
 
@@ -59,6 +60,7 @@ Each row shows successive POST bodies after selecting a root item.
 | Menu item | Entry POST | Submission POST |
 | --- | --- | --- |
 | Room status | `["rooms"]` → room choices | `["rooms","kitchen"]` → result |
+| Browse devices | `["devices"]` → sorted page 1 (with `sort` & `page:1`) | `["devices","sort","sort:battery","page:1","kitchen_lamp"]` → Markdown details |
 | Preview a note | `["note"]` → continuation | `["note","Remember milk"]` → result |
 | Set temperature | `["temperature"]` → continuation | `["temperature","22"]` → simulated result |
 | Preview check-in | `["check_in"]` → continuation | `["check_in","59.3293,18.0686"]` → result |

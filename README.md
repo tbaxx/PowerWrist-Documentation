@@ -9,8 +9,10 @@ requested actions.
 
 | Resource | Use it to |
 | --- | --- |
-| [Runnable backend](examples/README.md) | Try all six prompt types with a dependency-free Python sample |
+| [Runnable backend](examples/README.md) | Try all six prompt types, pagination, and sorting with a dependency-free Python sample |
 | [Protocol reference](docs/protocol.md) | Implement requests, responses, navigation, and state parsing |
+| [Prompt and UX patterns](docs/patterns.md) | Add pagination, in-list sorting, inline query shortcuts, and encrypted choice IDs |
+| [On-prem relay architecture](docs/onprem-relay.md) | Reach private LAN services from Apple Watch without a VPN or open inbound ports |
 | [OpenAPI specification](openapi.yaml) | Import the request and response schemas into API tooling |
 | [Encryption guide](docs/encryption.md) | Add compatible field encryption when your integration needs it |
 | [Testing and troubleshooting](docs/testing.md) | Check your backend and diagnose client errors |

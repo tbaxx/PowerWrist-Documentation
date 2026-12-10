@@ -73,7 +73,12 @@ For a menu item `secure_note`, the requests are:
 Earlier encrypted values remain in later state arrays. Do not decrypt the
 whole request body or infer encryption merely from the presence of a colon.
 Choice IDs, integers, confirmations, locations, and multiple-choice values are
-not encrypted by `encryptText`.
+not encrypted by `encryptText`. However, because PowerWrist treats choice `id`
+values as opaque strings, a backend can encrypt choice IDs itself (with a fresh
+random IV per response) and decrypt them on subsequent `POST` requests—for
+example, to keep an intermediary cloud relay blind to entity IDs and menu
+selections. See [Backend-encrypted choice IDs](patterns.md#backend-encrypted-choice-ids)
+and the [on-prem relay architecture](onprem-relay.md).
 
 ## Python helpers
 

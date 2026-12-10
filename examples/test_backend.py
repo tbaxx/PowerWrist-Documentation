@@ -90,6 +90,57 @@ class BackendTests(unittest.TestCase):
                          "Kitchen: all systems ready.")
         self.assertEqual(self.post(["status"])[0]["text"], "Example service is available.")
 
+    def test_devices_pagination_sorting_and_details(self):
+        page0 = self.post(["devices"])
+        self.assertEqual([item["id"] for item in page0], [
+            "sort", "balcony_plug", "garage_sensor", "hallway_sensor", "page:1",
+        ])
+        self.assertEqual(page0[0]["text"], "Sort: Name (A–Z)")
+        self.assertEqual(page0[-1]["text"], "More devices (page 2)…")
+
+        page1 = self.post(["devices", "page:1"])
+        self.assertEqual([item["id"] for item in page1], [
+            "kitchen_lamp", "office_thermostat", "porch_camera",
+        ])
+
+        sort_menu = self.post(["devices", "sort"])
+        self.assertEqual([item["id"] for item in sort_menu], [
+            "sort:name", "sort:battery", "sort:status",
+        ])
+        self.assertEqual(sort_menu[0]["icon"], "checkmark.circle.fill")
+
+        by_battery = self.post(["devices", "sort", "sort:battery"])
+        self.assertEqual(by_battery[0]["text"], "Sort: Lowest battery")
+        self.assertEqual([item["id"] for item in by_battery[1:-1]], [
+            "garage_sensor", "porch_camera", "office_thermostat",
+        ])
+
+        by_battery_p1 = self.post(["devices", "sort", "sort:battery", "page:1"])
+        self.assertEqual([item["id"] for item in by_battery_p1], [
+            "hallway_sensor", "balcony_plug", "kitchen_lamp",
+        ])
+
+        # Re-sorting from page 2 resets back to page 1
+        by_status = self.post(["devices", "page:1", "sort", "sort:status"])
+        self.assertEqual(by_status[0]["text"], "Sort: Offline first")
+        self.assertEqual([item["id"] for item in by_status[1:3]], [
+            "garage_sensor", "porch_camera",
+        ])
+
+        # Active sort icon updates when re-opening Sort By
+        status_menu = self.post(["devices", "sort", "sort:status", "sort"])
+        self.assertEqual(status_menu[0]["icon"], "textformat.abc")
+        self.assertEqual(status_menu[2]["icon"], "checkmark.circle.fill")
+
+        # Selecting a device after sorting and paging opens Markdown details
+        detail = self.post(["devices", "sort", "sort:battery", "page:1", "kitchen_lamp"])
+        self.assertEqual(detail[0]["text"], "**Kitchen Lamp**\nRoom: `kitchen`\nStatus: online")
+        battery_detail = self.post(["devices", "garage_sensor"])
+        self.assertEqual(
+            battery_detail[0]["text"],
+            "**Garage Sensor**\nRoom: `garage`\nStatus: offline\nBattery: 5%",
+        )
+
     def test_multiple_choice_with_special_ids_and_unselected_first_option(self):
         options = self.post(["features"])
         self.assertEqual(options[0]["id"], "a&b")
@@ -116,6 +167,8 @@ class BackendTests(unittest.TestCase):
             ["note", "x" * 501], ["check_in", "NaN,0"], ["check_in", "0,inf"],
             ["check_in", "91,0"], ["check_in", "0,-181"], ["check_in", "0,0,0"],
             ["features", "unknown"], ["features", ""], ["features", "plain&plain"],
+            ["devices", "page:0"], ["devices", "unknown"], ["devices", "sort", "bad"],
+            ["devices", "sort", "sort:unknown"], ["devices", "garage_sensor", "extra"],
         ]
         for state in invalid:
             with self.subTest(state=state):
