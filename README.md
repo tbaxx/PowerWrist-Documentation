@@ -14,6 +14,7 @@ performs the requested actions.
 | [Prompt and UX patterns](docs/patterns.md) | Add pagination, in-list sorting, inline query shortcuts, and encrypted choice IDs |
 | [On-prem relay architecture](docs/onprem-relay.md) | Reach private LAN services from Apple Watch without a VPN or open inbound ports |
 | [OpenAPI specification](openapi.yaml) | Import the request and response schemas into API tooling |
+| [Device request signing](docs/device-signing.md) | Authenticate each device with hardware-backed ECDSA P-256 request signatures |
 | [Encryption guide](docs/encryption.md) | Add compatible field encryption when your integration needs it |
 | [Testing and troubleshooting](docs/testing.md) | Check your backend and diagnose client errors |
 
@@ -26,8 +27,9 @@ performs the requested actions.
    string `id` and `text` fields.
 3. In the iPhone or iPad app's Settings, enter the full endpoint URL. If your
    backend requires authentication, enter its header name and complete header
-   value. Save the settings and verify the connection on each device you intend
-   to use.
+   value and/or enable per-device ECDSA P-256 request signing (see
+   [Device request signing](docs/device-signing.md)). Save the settings and
+   verify the connection on each device you intend to use.
 4. Leave the encryption key empty for an integration without field encryption.
    If you enable it, configure the same Base64-encoded 32-byte (AES-256,
    recommended) or 16-byte (AES-128) key in the app and backend. See

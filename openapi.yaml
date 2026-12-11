@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: PowerWrist backend API
-  version: 1.2.1
+  version: 1.3.0
   license:
     name: MIT
   description: |
@@ -31,6 +31,11 @@ paths:
       description: |
         Sent with no request body for an empty interaction history.
         The client may repeat this request on Home or Reload.
+      parameters:
+        - $ref: '#/components/parameters/PowerWristKeyId'
+        - $ref: '#/components/parameters/PowerWristTimestamp'
+        - $ref: '#/components/parameters/PowerWristNonce'
+        - $ref: '#/components/parameters/PowerWristSignature'
       responses:
         '200':
           $ref: '#/components/responses/Prompts'
@@ -49,6 +54,11 @@ paths:
         continuation item's ID. Which screen is opened is determined by the
         previously selected or used item's nextPrompt, not this response.
         Validate the full path and authorize any action before execution.
+      parameters:
+        - $ref: '#/components/parameters/PowerWristKeyId'
+        - $ref: '#/components/parameters/PowerWristTimestamp'
+        - $ref: '#/components/parameters/PowerWristNonce'
+        - $ref: '#/components/parameters/PowerWristSignature'
       requestBody:
         required: true
         content:
@@ -80,6 +90,39 @@ paths:
         default:
           $ref: '#/components/responses/Failure'
 components:
+  parameters:
+    PowerWristKeyId:
+      name: X-PowerWrist-Key-Id
+      in: header
+      required: false
+      description: Optional 16-char lowercase hex SHA-256 thumbprint of the signing device's SPKI DER public key (PowerWrist 2.3+, custom backends only).
+      schema:
+        type: string
+        pattern: '^[0-9a-f]{16}$'
+    PowerWristTimestamp:
+      name: X-PowerWrist-Timestamp
+      in: header
+      required: false
+      description: Optional Unix epoch timestamp in seconds when the request was signed.
+      schema:
+        type: string
+        pattern: '^\d{1,16}$'
+    PowerWristNonce:
+      name: X-PowerWrist-Nonce
+      in: header
+      required: false
+      description: Optional per-request random nonce (UUIDv4) included in the signed payload.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+    PowerWristSignature:
+      name: X-PowerWrist-Signature
+      in: header
+      required: false
+      description: Optional Base64-encoded 64-byte raw (r || s) ECDSA P-256 SHA-256 signature over METHOD\nTIMESTAMP\nNONCE\nSHA256_HEX(BODY). See docs/device-signing.md.
+      schema:
+        type: string
   securitySchemes:
     ApiKeyAuth:
       type: apiKey

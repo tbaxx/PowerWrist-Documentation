@@ -78,7 +78,10 @@ Replace the simulated final results in `process_state` with your own authorized
 operations. Keep entry requests read-only. Add durable action deduplication
 where a repeated submission could cause an unwanted second action. The sample's
 single API key authenticates one integration; it is not a multi-user
-authorization model.
+authorization model. You can also set `POWERWRIST_DEVICE_KEYS` to a JSON map of
+`{key_id: public_key}` copied from PowerWrist's **Settings → Device Request
+Signing** to verify per-device ECDSA P-256 request signatures (alone or
+alongside `POWERWRIST_API_KEY`). See [device request signing](../docs/device-signing.md).
 
 The sample limits request bodies to 16 KiB. Notes must be nonblank and at most
 500 characters after trimming surrounding whitespace. Those are example

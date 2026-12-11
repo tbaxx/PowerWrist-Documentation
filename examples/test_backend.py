@@ -6,7 +6,14 @@ import threading
 import unittest
 from http.server import ThreadingHTTPServer
 
-from backend import ENDPOINT, MAX_BODY_BYTES, decode_selected_ids, make_handler
+from backend import (
+    ENDPOINT,
+    MAX_BODY_BYTES,
+    decode_selected_ids,
+    make_handler,
+    parse_device_keys_json,
+    verify_device_signature,
+)
 
 API_KEY = "test-only-token"
 
@@ -210,6 +217,79 @@ class BackendTests(unittest.TestCase):
     def test_repeated_final_requests_are_stable_in_the_simulation(self):
         state = ["temperature", "22"]
         self.assertEqual(self.post(state), self.post(state))
+
+
+class DeviceSigningTests(unittest.TestCase):
+    # Authentic vectors generated directly by Apple CryptoKit P256.Signing.PrivateKey
+    KEY_ID = "3080cbe6af1f9131"
+    PUBLIC_KEY_B64 = (
+        "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE"
+        "HFRAw1zc+xfDKBjKIRccb3xko4+MmiIVpMsDZv1wQrw5BsCjEEcDYpCYGG4OR9v/vsG7q1nScJiN38JI7sgQgg=="
+    )
+    TIMESTAMP = 1765440000
+    NONCE = "550e8400-e29b-41d4-a716-446655440000"
+    GET_SIG = "CC89qwMP/48ORyE12roU3p6K8WeUAuzsKfbZiXl8YPWS2NGJcZTujZJo8D37jbt+C+bCps9ESWEz14ou/0npSw=="
+    POST_SIG = "Iq96N+FOFvmu8K2XZEMc4MlpU5djedO7dgrymnvSrPbFUnQWGWftsL6zzTeNVUfTWRI2rB6JOW2WoZKloiD4Bg=="
+
+    def test_verifies_apple_cryptokit_get_and_post_signatures(self):
+        keys = parse_device_keys_json(json.dumps({self.KEY_ID: self.PUBLIC_KEY_B64}))
+        get_headers = {
+            "X-PowerWrist-Key-Id": self.KEY_ID,
+            "X-PowerWrist-Timestamp": str(self.TIMESTAMP),
+            "X-PowerWrist-Nonce": self.NONCE,
+            "X-PowerWrist-Signature": self.GET_SIG,
+        }
+        self.assertTrue(
+            verify_device_signature(keys, "GET", get_headers, b"", now=self.TIMESTAMP)
+        )
+        self.assertFalse(
+            verify_device_signature(keys, "GET", get_headers, b"", now=self.TIMESTAMP + 120)
+        )
+
+        post_headers = dict(get_headers, **{"X-PowerWrist-Signature": self.POST_SIG})
+        self.assertTrue(
+            verify_device_signature(keys, "POST", post_headers, b'["4"]', now=self.TIMESTAMP)
+        )
+        self.assertFalse(
+            verify_device_signature(keys, "POST", post_headers, b'["2"]', now=self.TIMESTAMP)
+        )
+
+    def test_handler_enforces_device_signatures_when_configured(self):
+        server = ThreadingHTTPServer(
+            ("127.0.0.1", 0),
+            make_handler("", device_keys={self.KEY_ID: self.PUBLIC_KEY_B64}, max_skew_seconds=10**10),
+        )
+        thread = threading.Thread(
+            target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True
+        )
+        thread.start()
+        try:
+            conn = http.client.HTTPConnection(*server.server_address, timeout=2)
+            try:
+                conn.request("GET", ENDPOINT)
+                self.assertEqual(conn.getresponse().status, 401)
+            finally:
+                conn.close()
+
+            conn = http.client.HTTPConnection(*server.server_address, timeout=2)
+            try:
+                conn.request(
+                    "GET",
+                    ENDPOINT,
+                    headers={
+                        "X-PowerWrist-Key-Id": self.KEY_ID,
+                        "X-PowerWrist-Timestamp": str(self.TIMESTAMP),
+                        "X-PowerWrist-Nonce": self.NONCE,
+                        "X-PowerWrist-Signature": self.GET_SIG,
+                    },
+                )
+                self.assertEqual(conn.getresponse().status, 200)
+            finally:
+                conn.close()
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
 
 
 if __name__ == "__main__":

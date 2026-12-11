@@ -15,7 +15,7 @@ The `/` path in [OpenAPI](../openapi.yaml) represents that configured endpoint.
 | Subsequent requests | `POST`, with `Content-Type: application/json` |
 | POST body | A JSON array of strings containing the complete current path |
 | Successful response | HTTP `200`, with a JSON array of prompt items |
-| Authentication | One optional user-configured HTTP header, sent on both methods |
+| Authentication | One optional user-configured HTTP header and/or optional per-device ECDSA P-256 signature headers, sent on both methods |
 | Timeout | Client request timeout is 10 seconds; respond promptly |
 | Failure | Non-`200` responses produce an HTTP error; their bodies are not shown |
 
@@ -29,6 +29,13 @@ The app supports a configured header such as `X-API-Key: <token>` or
 does not add `Bearer`. Choose a dedicated authentication header rather than
 overriding `Content-Type` or another transport header. Your backend decides how
 to validate it and authorize requests.
+
+For stronger per-device authentication without sending a static secret over the
+wire, PowerWrist 2.3+ also supports optional **Device Request Signing** using
+per-device ECDSA P-256 keys (`X-PowerWrist-Key-Id`, `X-PowerWrist-Timestamp`,
+`X-PowerWrist-Nonce`, `X-PowerWrist-Signature`). Device signing applies only to
+saved custom backends (never the demo backend) and can be used alone or
+alongside a static header. See [Device request signing](device-signing.md).
 
 ## State
 
