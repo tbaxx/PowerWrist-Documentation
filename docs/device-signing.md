@@ -18,8 +18,9 @@ demo backend.
   network; the backend stores only each device's **public** key.
 - **Per-device revocation:** Revoke a lost or replaced Apple Watch by removing
   its single Key ID from your backend without affecting your iPhone or iPad.
-- **Tamper and stale-replay protection:** Every signature binds the HTTP method,
-  Unix timestamp, random nonce, and SHA-256 digest of the exact request body.
+- **Tamper, cross-endpoint, and stale-replay protection:** Every signature
+  binds the HTTP method, target host authority, Key ID, Unix timestamp, random
+  nonce, and SHA-256 digest of the exact request body.
 - **Composable with static headers:** You can use device signing by itself, or
   keep a static header such as `x-api-key` for API Gateway edge rate limiting.
 
@@ -60,10 +61,16 @@ PowerWrist constructs the UTF-8 canonical string with single `\n` separators
 and no trailing newline:
 
 ```text
-{HTTP_METHOD}\n{TIMESTAMP}\n{NONCE}\n{BODY_SHA256_HEX}
+{HTTP_METHOD}\n{HOST}\n{KEY_ID}\n{TIMESTAMP}\n{NONCE}\n{BODY_SHA256_HEX}
 ```
 
 - **`HTTP_METHOD`**: Uppercase method (`GET` or `POST`).
+- **`HOST`**: Normalized lowercase authority (`host` or `host:port`) from the
+  request URL, omitting default ports (`:443` for `https`, `:80` for `http`) and
+  preserving non-default ports (for example `api.example.com` or
+  `api.example.com:8443`; IPv6 literals are bracketed such as
+  `[2001:db8::1]`).
+- **`KEY_ID`**: Exact string sent in `X-PowerWrist-Key-Id`.
 - **`TIMESTAMP`**: Exact decimal string sent in `X-PowerWrist-Timestamp`.
 - **`NONCE`**: Exact string sent in `X-PowerWrist-Nonce`.
 - **`BODY_SHA256_HEX`**: Lowercase hexadecimal SHA-256 digest of the raw request
@@ -75,11 +82,13 @@ using SHA-256** and Base64-encodes the **64-byte raw `r || s`** representation
 (32-byte big-endian `r` concatenated with 32-byte big-endian `s`, matching
 CryptoKit's `rawRepresentation` and JWS `ES256`).
 
-> **Why is the URL path excluded?** API Gateway stages and reverse-proxy base
-> paths often rewrite the request path seen by downstream handlers (for example,
-> `/prod/` on the client vs `/` in Lambda). Binding method, timestamp, nonce,
-> and body digest avoids brittle path-rewriting mismatches across deployment
-> topologies.
+> **Why bind the host and Key ID while excluding the URL path?** Binding
+> `HOST` and `KEY_ID` prevents a signature issued for one backend host (or key
+> identifier) from being replayed against another endpoint. Meanwhile, API
+> Gateway stages and reverse-proxy base paths often rewrite the request path
+> seen by downstream handlers (for example, `/prod/` on the client vs `/` in
+> Lambda), so omitting the path avoids brittle path-rewriting mismatches across
+> deployment topologies.
 
 ## Backend verification checklist
 
@@ -91,11 +100,17 @@ CryptoKit's `rawRepresentation` and JWS `ES256`).
 4. Validate `X-PowerWrist-Nonce` is non-empty, ≤ 128 printable non-whitespace
    ASCII characters. For strict single-use replay prevention within the skew
    window, record seen nonces in a short-TTL store (e.g., DynamoDB or Redis).
-5. Compute the SHA-256 hex digest of the raw request body bytes (decoding Base64
+5. Determine and normalize the expected `HOST` authority (lowercase, stripping
+   default ports `:80` / `:443`): if an explicit `POWERWRIST_EXPECTED_HOST`
+   environment variable is configured, use it to pin the host; otherwise fall
+   back to the request's `Host` header (or API Gateway `requestContext.domainName`).
+   Reject missing or malformed hosts with HTTP `401`.
+6. Compute the SHA-256 hex digest of the raw request body bytes (decoding Base64
    first if API Gateway sets `isBase64Encoded: true`).
-6. Rebuild `{METHOD}\n{TIMESTAMP}\n{NONCE}\n{BODY_SHA256_HEX}` and verify the
-   64-byte raw `r || s` ECDSA P-256 SHA-256 signature against the registered
-   public key. Return HTTP `401` on any failure without leaking internal details.
+7. Rebuild `{METHOD}\n{HOST}\n{KEY_ID}\n{TIMESTAMP}\n{NONCE}\n{BODY_SHA256_HEX}`
+   and verify the 64-byte raw `r || s` ECDSA P-256 SHA-256 signature against the
+   registered public key. Return HTTP `401` on any failure without leaking
+   internal details.
 
 See [examples/backend.py](../examples/backend.py) for a dependency-free Python
 verifier you can reuse directly in AWS Lambda or any Python server.

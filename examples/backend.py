@@ -330,20 +330,63 @@ def parse_p256_public_key(encoded: str) -> tuple[int, int] | None:
     return (x, y)
 
 
+def normalize_host(raw_host: str | None) -> str | None:
+    """Normalize a host[:port] authority to lowercase, omitting default ports 80/443."""
+    if not isinstance(raw_host, str):
+        return None
+    cleaned = raw_host.strip().lower()
+    if not cleaned or any(ord(c) <= 32 or ord(c) >= 127 or c in "/?@#" for c in cleaned):
+        return None
+    if cleaned.startswith("["):
+        end_bracket = cleaned.find("]")
+        if end_bracket <= 1:
+            return None
+        host_part = cleaned[: end_bracket + 1]
+        rest = cleaned[end_bracket + 1 :]
+        if not rest:
+            return host_part
+        if not rest.startswith(":"):
+            return None
+        port_str = rest[1:]
+    elif ":" in cleaned:
+        host_part, _, port_str = cleaned.partition(":")
+        if not host_part or ":" in port_str:
+            return None
+    else:
+        return cleaned
+
+    if not port_str.isdigit():
+        return None
+    port = int(port_str)
+    if not (1 <= port <= 65535):
+        return None
+    if port in (80, 443):
+        return host_part
+    return f"{host_part}:{port}"
+
+
 def verify_device_signature(
     device_keys: dict[str, tuple[int, int]],
     method: str,
     headers,
     body_bytes: bytes,
     *,
+    expected_host: str | None = None,
     max_skew_seconds: int = DEFAULT_MAX_SKEW_SECONDS,
     now: int | None = None,
 ) -> bool:
-    """Verify PowerWrist X-PowerWrist-* ECDSA P-256 headers over METHOD/TIMESTAMP/NONCE/SHA256(BODY)."""
+    """Verify PowerWrist X-PowerWrist-* ECDSA P-256 headers over METHOD/HOST/KEY_ID/TIMESTAMP/NONCE/SHA256(BODY)."""
     key_id = (headers.get("X-PowerWrist-Key-Id") or "").strip()
     timestamp_str = (headers.get("X-PowerWrist-Timestamp") or "").strip()
     nonce = (headers.get("X-PowerWrist-Nonce") or "").strip()
     signature_b64 = (headers.get("X-PowerWrist-Signature") or "").strip()
+
+    if expected_host is not None and expected_host.strip():
+        host = normalize_host(expected_host)
+    else:
+        host = normalize_host(headers.get("Host"))
+    if not host:
+        return False
 
     public_point = device_keys.get(key_id)
     if public_point is None or not TIMESTAMP_RE.match(timestamp_str):
@@ -365,7 +408,7 @@ def verify_device_signature(
         return False
 
     body_sha256 = hashlib.sha256(body_bytes).hexdigest()
-    canonical = f"{method.upper()}\n{timestamp_str}\n{nonce}\n{body_sha256}".encode("utf-8")
+    canonical = f"{method.upper()}\n{host}\n{key_id}\n{timestamp_str}\n{nonce}\n{body_sha256}".encode("utf-8")
     z = int.from_bytes(hashlib.sha256(canonical).digest(), "big")
     w = pow(s, -1, _P256_N)
     u1 = (z * w) % _P256_N
@@ -397,6 +440,7 @@ def parse_device_keys_json(raw: str) -> dict[str, tuple[int, int]]:
 def make_handler(
     api_key: str,
     device_keys: dict[str, str] | None = None,
+    expected_host: str | None = None,
     max_skew_seconds: int = DEFAULT_MAX_SKEW_SECONDS,
 ) -> type[BaseHTTPRequestHandler]:
     if not api_key and not device_keys:
@@ -431,6 +475,7 @@ def make_handler(
                     return False
             if parsed_device_keys is not None and not verify_device_signature(
                 parsed_device_keys, method, self.headers, body_bytes,
+                expected_host=expected_host,
                 max_skew_seconds=max_skew_seconds,
             ):
                 self.send_json(401, {"error": "Unauthorized"})
@@ -468,6 +513,7 @@ def make_handler(
             body_bytes = self.rfile.read(length)
             if parsed_device_keys is not None and not verify_device_signature(
                 parsed_device_keys, "POST", self.headers, body_bytes,
+                expected_host=expected_host,
                 max_skew_seconds=max_skew_seconds,
             ):
                 self.send_json(401, {"error": "Unauthorized"})
@@ -489,9 +535,13 @@ def main():
     device_keys = json.loads(raw_device_keys) if raw_device_keys else None
     if not api_key and not device_keys:
         raise SystemExit("Set POWERWRIST_API_KEY and/or POWERWRIST_DEVICE_KEYS before starting the example.")
+    expected_host = os.environ.get("POWERWRIST_EXPECTED_HOST", "").strip() or None
     host = os.environ.get("POWERWRIST_HOST", "127.0.0.1")
     port = int(os.environ.get("POWERWRIST_PORT", "8080"))
-    with ThreadingHTTPServer((host, port), make_handler(api_key, device_keys=device_keys)) as server:
+    with ThreadingHTTPServer(
+        (host, port),
+        make_handler(api_key, device_keys=device_keys, expected_host=expected_host),
+    ) as server:
         print(f"Example backend listening at http://{host}:{port}{ENDPOINT}")
         try:
             server.serve_forever()

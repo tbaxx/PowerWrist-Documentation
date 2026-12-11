@@ -11,6 +11,7 @@ from backend import (
     MAX_BODY_BYTES,
     decode_selected_ids,
     make_handler,
+    normalize_host,
     parse_device_keys_json,
     verify_device_signature,
 )
@@ -226,14 +227,19 @@ class DeviceSigningTests(unittest.TestCase):
         "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE"
         "HFRAw1zc+xfDKBjKIRccb3xko4+MmiIVpMsDZv1wQrw5BsCjEEcDYpCYGG4OR9v/vsG7q1nScJiN38JI7sgQgg=="
     )
+    HOST = "api.example.com"
     TIMESTAMP = 1765440000
     NONCE = "550e8400-e29b-41d4-a716-446655440000"
-    GET_SIG = "CC89qwMP/48ORyE12roU3p6K8WeUAuzsKfbZiXl8YPWS2NGJcZTujZJo8D37jbt+C+bCps9ESWEz14ou/0npSw=="
-    POST_SIG = "Iq96N+FOFvmu8K2XZEMc4MlpU5djedO7dgrymnvSrPbFUnQWGWftsL6zzTeNVUfTWRI2rB6JOW2WoZKloiD4Bg=="
+    GET_SIG = "2gPIfRevGMlYJnxngXzEnmSliT9PuVOvyWlYneVrXNZJClezsPPtQsdeP7y6ifdXzoeoZCMsvog76goE82Kjxg=="
+    POST_SIG = "TlLRrUq6IhkLU3LZa9e/MzN+SbAtoNiXIG6pk0U01BItGmTUkvz7a8Zvf6P4tA2N6YBoPMQ4VG9692pErMKVbw=="
 
     def test_verifies_apple_cryptokit_get_and_post_signatures(self):
-        keys = parse_device_keys_json(json.dumps({self.KEY_ID: self.PUBLIC_KEY_B64}))
+        alias_id = "0123456789abcdef"
+        keys = parse_device_keys_json(
+            json.dumps({self.KEY_ID: self.PUBLIC_KEY_B64, alias_id: self.PUBLIC_KEY_B64})
+        )
         get_headers = {
+            "Host": "API.Example.COM:443",
             "X-PowerWrist-Key-Id": self.KEY_ID,
             "X-PowerWrist-Timestamp": str(self.TIMESTAMP),
             "X-PowerWrist-Nonce": self.NONCE,
@@ -245,19 +251,97 @@ class DeviceSigningTests(unittest.TestCase):
         self.assertFalse(
             verify_device_signature(keys, "GET", get_headers, b"", now=self.TIMESTAMP + 120)
         )
+        # Wrong host or missing host is rejected
+        self.assertFalse(
+            verify_device_signature(
+                keys, "GET", dict(get_headers, Host="other.example.com"), b"", now=self.TIMESTAMP
+            )
+        )
+        no_host = {k: v for k, v in get_headers.items() if k != "Host"}
+        self.assertFalse(
+            verify_device_signature(keys, "GET", no_host, b"", now=self.TIMESTAMP)
+        )
+        # Key ID substitution is rejected even when both key IDs share the same public key
+        self.assertFalse(
+            verify_device_signature(
+                keys,
+                "GET",
+                dict(get_headers, **{"X-PowerWrist-Key-Id": alias_id}),
+                b"",
+                now=self.TIMESTAMP,
+            )
+        )
+        # Explicit expected_host pins verification regardless of incoming Host header
+        self.assertTrue(
+            verify_device_signature(
+                keys,
+                "GET",
+                dict(get_headers, Host="spoofed.example"),
+                b"",
+                expected_host="API.Example.COM:443",
+                now=self.TIMESTAMP,
+            )
+        )
+        self.assertFalse(
+            verify_device_signature(
+                keys,
+                "GET",
+                get_headers,
+                b"",
+                expected_host="other.example.com",
+                now=self.TIMESTAMP,
+            )
+        )
+        self.assertFalse(
+            verify_device_signature(
+                keys,
+                "GET",
+                get_headers,
+                b"",
+                expected_host="https://api.example.com/path",
+                now=self.TIMESTAMP,
+            )
+        )
 
         post_headers = dict(get_headers, **{"X-PowerWrist-Signature": self.POST_SIG})
         self.assertTrue(
-            verify_device_signature(keys, "POST", post_headers, b'["4"]', now=self.TIMESTAMP)
+            verify_device_signature(keys, "POST", post_headers, b'["status"]', now=self.TIMESTAMP)
         )
         self.assertFalse(
-            verify_device_signature(keys, "POST", post_headers, b'["2"]', now=self.TIMESTAMP)
+            verify_device_signature(keys, "POST", post_headers, b'["rooms"]', now=self.TIMESTAMP)
         )
+
+    def test_normalize_host_edge_cases(self):
+        self.assertEqual(normalize_host("API.Example.COM"), "api.example.com")
+        self.assertEqual(normalize_host("api.example.com:443"), "api.example.com")
+        self.assertEqual(normalize_host("127.0.0.1:80"), "127.0.0.1")
+        self.assertEqual(normalize_host("127.0.0.1:8080"), "127.0.0.1:8080")
+        self.assertEqual(normalize_host("[2001:DB8::1]:443"), "[2001:db8::1]")
+        self.assertEqual(normalize_host("[2001:DB8::1]:8443"), "[2001:db8::1]:8443")
+        for invalid in (
+            None,
+            "",
+            "   ",
+            "https://api.example.com",
+            "api.example.com/powerwrist",
+            "api.example.com:0",
+            "api.example.com:70000",
+            "api.example.com:abc",
+            ":443",
+            "[]:443",
+            "::1",
+        ):
+            self.assertIsNone(normalize_host(invalid))
 
     def test_handler_enforces_device_signatures_when_configured(self):
         server = ThreadingHTTPServer(
             ("127.0.0.1", 0),
-            make_handler("", device_keys={self.KEY_ID: self.PUBLIC_KEY_B64}, max_skew_seconds=10**10),
+            make_handler(
+                "",
+                device_keys={self.KEY_ID: self.PUBLIC_KEY_B64},
+                expected_host=self.HOST,
+                max_skew_seconds=10**10,
+            ),
         )
         thread = threading.Thread(
             target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True
@@ -286,10 +370,81 @@ class DeviceSigningTests(unittest.TestCase):
                 self.assertEqual(conn.getresponse().status, 200)
             finally:
                 conn.close()
+
+            conn = http.client.HTTPConnection(*server.server_address, timeout=2)
+            try:
+                conn.request(
+                    "POST",
+                    ENDPOINT,
+                    body=b'["status"]',
+                    headers={
+                        "Content-Type": "application/json",
+                        "X-PowerWrist-Key-Id": self.KEY_ID,
+                        "X-PowerWrist-Timestamp": str(self.TIMESTAMP),
+                        "X-PowerWrist-Nonce": self.NONCE,
+                        "X-PowerWrist-Signature": self.POST_SIG,
+                    },
+                )
+                self.assertEqual(conn.getresponse().status, 200)
+            finally:
+                conn.close()
         finally:
             server.shutdown()
             server.server_close()
             thread.join(timeout=2)
+
+        # Without expected_host, the handler verifies against the incoming Host header.
+        fallback_server = ThreadingHTTPServer(
+            ("127.0.0.1", 0),
+            make_handler(
+                "",
+                device_keys={self.KEY_ID: self.PUBLIC_KEY_B64},
+                max_skew_seconds=10**10,
+            ),
+        )
+        fallback_thread = threading.Thread(
+            target=fallback_server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True
+        )
+        fallback_thread.start()
+        try:
+            # Signature for api.example.com must fail against 127.0.0.1:<port> Host header
+            conn = http.client.HTTPConnection(*fallback_server.server_address, timeout=2)
+            try:
+                conn.request(
+                    "GET",
+                    ENDPOINT,
+                    headers={
+                        "X-PowerWrist-Key-Id": self.KEY_ID,
+                        "X-PowerWrist-Timestamp": str(self.TIMESTAMP),
+                        "X-PowerWrist-Nonce": self.NONCE,
+                        "X-PowerWrist-Signature": self.GET_SIG,
+                    },
+                )
+                self.assertEqual(conn.getresponse().status, 401)
+            finally:
+                conn.close()
+
+            # Matching Host header succeeds
+            conn = http.client.HTTPConnection(*fallback_server.server_address, timeout=2)
+            try:
+                conn.request(
+                    "GET",
+                    ENDPOINT,
+                    headers={
+                        "Host": self.HOST,
+                        "X-PowerWrist-Key-Id": self.KEY_ID,
+                        "X-PowerWrist-Timestamp": str(self.TIMESTAMP),
+                        "X-PowerWrist-Nonce": self.NONCE,
+                        "X-PowerWrist-Signature": self.GET_SIG,
+                    },
+                )
+                self.assertEqual(conn.getresponse().status, 200)
+            finally:
+                conn.close()
+        finally:
+            fallback_server.shutdown()
+            fallback_server.server_close()
+            fallback_thread.join(timeout=2)
 
 
 if __name__ == "__main__":

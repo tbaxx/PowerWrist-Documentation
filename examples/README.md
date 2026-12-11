@@ -81,7 +81,9 @@ single API key authenticates one integration; it is not a multi-user
 authorization model. You can also set `POWERWRIST_DEVICE_KEYS` to a JSON map of
 `{key_id: public_key}` copied from PowerWrist's **Settings → Device Request
 Signing** to verify per-device ECDSA P-256 request signatures (alone or
-alongside `POWERWRIST_API_KEY`). See [device request signing](../docs/device-signing.md).
+alongside `POWERWRIST_API_KEY`), and optionally set `POWERWRIST_EXPECTED_HOST`
+to pin the expected `host[:port]` authority when running behind a reverse proxy.
+See [device request signing](../docs/device-signing.md).
 
 The sample limits request bodies to 16 KiB. Notes must be nonblank and at most
 500 characters after trimming surrounding whitespace. Those are example
