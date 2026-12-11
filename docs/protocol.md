@@ -17,7 +17,7 @@ The `/` path in [OpenAPI](../openapi.yaml) represents that configured endpoint.
 | Successful response | HTTP `200`, with a JSON array of prompt items |
 | Authentication | One optional user-configured HTTP header and/or optional per-device ECDSA P-256 signature headers, sent on both methods |
 | Timeout | Client request timeout is 10 seconds; respond promptly |
-| Failure | Non-`200` responses produce an HTTP error; their bodies are not shown |
+| Failure | Non-`200` responses show the HTTP status code and a short JSON/plain-text error message if provided |
 
 Send `Content-Type: application/json` with responses. Do not return an object
 wrapper such as `{"prompts": [...]}`, an HTML page, or a `204` response.
@@ -222,10 +222,9 @@ step. Treat the value as client input, not as trusted evidence of presence.
 
 Use `nextPrompt: "confirm"`. On entry, return one continuation item whose
 `text` describes what the user will confirm (rendered as plain text, not
-Markdown). The opening item's `nextPromptTitle` sets the navigation title;
-`nextPromptMessage` is displayed above the confirmation card on iPhone and iPad
-only (not on Apple Watch), so put essential confirmation details in the
-continuation item's `text`.
+Markdown). The opening item's `nextPromptTitle` sets the navigation title, and
+`nextPromptMessage` is displayed above the confirmation text on iPhone, iPad,
+and Apple Watch.
 
 For a menu item `restart`, the entry request is `["restart"]`. Return a
 confirmation description without performing the action. Only the next state,
@@ -286,10 +285,12 @@ before executing an action. Do not trust a submitted history because your menu
 would normally have prevented it.
 
 Use HTTP errors such as `400` for malformed state, `401`/`403` for access
-failures, or `500` for a server failure. Error body format is your choice; the
-client does not render it or implement status-specific recovery such as a login
-flow or a `Retry-After` countdown. A JSON error object returned with `200`
-will fail prompt-array decoding.
+failures, or `500` for a server failure. PowerWrist 2.3+ displays the HTTP
+status code along with a short message extracted from JSON (`error`, `message`,
+`detail`, or `error_description`) or plain-text bodies (skipping HTML pages and
+falling back to the HTTP status text), but does not implement status-specific
+recovery such as a login flow or a `Retry-After` countdown. A JSON error object
+returned with `200` will fail prompt-array decoding.
 
 For an expected business outcome that the user should read, return `200` and a
 result item, for example “That device is currently unavailable.” Do this at a

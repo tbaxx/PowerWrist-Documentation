@@ -86,7 +86,10 @@ The client accepts only HTTP `200` as success and uses a 10-second request timeo
 Return one item for a final result; the result screen displays only the first
 item's text, rendering inline Markdown (`**bold**`, `*italic*`, `` `code` ``,
 and `[links](https://...)` on iOS/iPadOS) while preserving newlines (`\n`).
-Error response bodies are not displayed by the client.
+On non-`200` responses, PowerWrist 2.3+ displays the HTTP status code and a short
+error message extracted from JSON (`error`, `message`, `detail`, or
+`error_description`) or plain-text error bodies (falling back to the HTTP status
+text). Keep error bodies concise and free of sensitive details.
 
 ## Repository scope
 

@@ -15,7 +15,8 @@ info:
     A continuation item's ID is not added to state.
 
     Only HTTP 200 is accepted as success. The client request timeout is 10 seconds.
-    Error response bodies are not displayed. See docs/protocol.md for navigation
+    Non-200 responses show the HTTP status code and a short JSON or plain-text
+    error message when provided. See docs/protocol.md for navigation
     semantics that cannot be expressed by the JSON schemas alone.
 servers:
   - url: https://api.example.com
@@ -164,8 +165,10 @@ components:
                   text: Temperature set to 22.
     Failure:
       description: |
-        Any status other than 200 is a client-visible HTTP failure. The response
-        body format is backend-defined and is not rendered by PowerWrist.
+        Any status other than 200 is a client-visible HTTP failure. PowerWrist
+        2.3+ displays the HTTP status code and a short message extracted from
+        JSON (error, message, detail, or error_description) or plain-text bodies,
+        falling back to the standard HTTP status text.
   schemas:
     State:
       type: array
