@@ -96,7 +96,7 @@ components:
       name: X-PowerWrist-Key-Id
       in: header
       required: false
-      description: Optional 16-char lowercase hex SHA-256 thumbprint of the signing device's SPKI DER public key (PowerWrist 2.3+, custom backends only).
+      description: Optional 16-char lowercase hex SHA-256 thumbprint of the signing device's raw 1,952-byte FIPS 204 ML-DSA-65 public key (PowerWrist 2.3+, custom backends only).
       schema:
         type: string
         pattern: '^[0-9a-f]{16}$'
@@ -121,7 +121,7 @@ components:
       name: X-PowerWrist-Signature
       in: header
       required: false
-      description: Optional Base64-encoded 64-byte raw (r || s) ECDSA P-256 SHA-256 signature over METHOD\nTIMESTAMP\nNONCE\nSHA256_HEX(BODY). See docs/device-signing.md.
+      description: Optional Base64-encoded 3,309-byte FIPS 204 ML-DSA-65 signature (context PowerWrist-Request-v1) over METHOD\nHOST\nKEY_ID\nTIMESTAMP\nNONCE\nSHA256_HEX(BODY). See docs/device-signing.md.
       schema:
         type: string
   securitySchemes:

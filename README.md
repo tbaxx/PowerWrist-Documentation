@@ -9,12 +9,12 @@ performs the requested actions.
 
 | Resource | Use it to |
 | --- | --- |
-| [Runnable backend](examples/README.md) | Try all six prompt types, pagination, and sorting with a dependency-free Python sample |
+| [Runnable backend](examples/README.md) | Try all six prompt types, pagination, sorting, and optional ML-DSA-65 signing with a Python sample |
 | [Protocol reference](docs/protocol.md) | Implement requests, responses, navigation, and state parsing |
 | [Prompt and UX patterns](docs/patterns.md) | Add pagination, in-list sorting, inline query shortcuts, and encrypted choice IDs |
 | [On-prem relay architecture](docs/onprem-relay.md) | Reach private LAN services from Apple Watch without a VPN or open inbound ports |
 | [OpenAPI specification](openapi.yaml) | Import the request and response schemas into API tooling |
-| [Device request signing](docs/device-signing.md) | Authenticate each device with hardware-backed ECDSA P-256 request signatures |
+| [Device request signing](docs/device-signing.md) | Authenticate each device with Secure Enclave–backed post-quantum ML-DSA-65 request signatures |
 | [Encryption guide](docs/encryption.md) | Add compatible field encryption when your integration needs it |
 | [Testing and troubleshooting](docs/testing.md) | Check your backend and diagnose client errors |
 
@@ -27,7 +27,7 @@ performs the requested actions.
    string `id` and `text` fields.
 3. In the iPhone or iPad app's Settings, enter the full endpoint URL. If your
    backend requires authentication, enter its header name and complete header
-   value and/or enable per-device ECDSA P-256 request signing (see
+   value and/or enable per-device ML-DSA-65 request signing (see
    [Device request signing](docs/device-signing.md)). Save the settings and
    verify the connection on each device you intend to use.
 4. Leave the encryption key empty for an integration without field encryption.

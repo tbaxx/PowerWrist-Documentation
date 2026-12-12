@@ -2,6 +2,8 @@
 
 import http.client
 import json
+from pathlib import Path
+import tempfile
 import threading
 import unittest
 from http.server import ThreadingHTTPServer
@@ -10,6 +12,7 @@ from backend import (
     ENDPOINT,
     MAX_BODY_BYTES,
     decode_selected_ids,
+    load_device_keys_file,
     make_handler,
     normalize_host,
     parse_device_keys_json,
@@ -220,18 +223,25 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(self.post(state), self.post(state))
 
 
+try:
+    from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey
+    HAS_MLDSA65 = True
+except ImportError:
+    MLDSA65PrivateKey = None
+    HAS_MLDSA65 = False
+
+
+@unittest.skipUnless(HAS_MLDSA65, "cryptography>=50 with ML-DSA-65 support is required")
 class DeviceSigningTests(unittest.TestCase):
-    # Authentic vectors generated directly by Apple CryptoKit P256.Signing.PrivateKey
-    KEY_ID = "3080cbe6af1f9131"
-    PUBLIC_KEY_B64 = (
-        "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE"
-        "HFRAw1zc+xfDKBjKIRccb3xko4+MmiIVpMsDZv1wQrw5BsCjEEcDYpCYGG4OR9v/vsG7q1nScJiN38JI7sgQgg=="
-    )
+    # Authentic vectors generated directly by Apple CryptoKit MLDSA65.PrivateKey
+    # with FIPS 204 domain-separation context "PowerWrist-Request-v1".
+    KEY_ID = "e6ec4bae2f6d2718"
+    PUBLIC_KEY_B64 = "2pi+6CYv4NGL7TjNIO98xvLVKagi+wwXN2ZUo7T4D7oGZaRM6P31VOa6R3IL7kP+4NHk0LPfkqpkAKCnPM8E/ruQM3/UiwovA9F6pw+WoAY/6pPU1qXHcnpKER5n4RYIRWuPoz6CDOXIqIc1lkXAOvYiM/UAjtZyNRD9TGtGWjXG/NSWQLr3QlBbWin1h/B4oHmksRIx1uSU4zxMujncC3lJLesmGXgTGyAmsNFqEqR3SKi8/rvNlyGNo65wcKC9ktodKi5XfB+j43AsIn/U26bzuOlFf1dBZWbOMwBZyJBkMIy2tLQZ0ys3/PrFrHt5BBA3slKRK9//UdzGg/OMtU5edEq/hvO1VUEflwfSO70OZusnvGV82XLL0XgeX7vn3h+ZKzWIq3TIUGR8mgTguUHUlCd9FCssa55Tt3gQTEIoHH5IzuUULekHRfkUFoO7yvoFX7jfyy0Mt2va6qTWr9o88ZfQ/V0muvhyULJImuU6WFV0sFAdlOMQk3+n+mURD6VUKIWmndz2hf+9MiB13/h7jQuweKu/2O95gswT6ErQykpQ20mCAQQq9PrgALJ48TM1kXdlC5y1+s/TFKdguRRZ84fCASsy1A4ItA7WWQ0ZG0QZNvLm8AJDWJB8uxye/4DhFW3lecMI/58XWt4cKBf98bHrX6+SPbUK71AV6UY/Hvla0xPDY9lyAZfjm+yqdDFZsUMiuql6m8ThQR9RxYyakzZ1z1cEgzijksL1bsSSQOyZ145UtV4xvLuNBOTMYH6HBIEUh507JGCwX08znjRWjTciHm+UVFBX701lVFj3Ul29eNDNFR5VN5ZiF0mQ5vqyi+9UMhcOc4dCJmg/KuFokVV4368R5rwh6uz3ufYv/9pHc79KiYvj5VYar4c4uhyDBgKA8YFVyxM0tgx8BDofsNy7Eng4pgd4bJdQevqXhaMK0tYlupPMnfM8liGTlsLhj0KM+87Wufu+vetBuVP2eYAcbLbfyUD3zbKcVd5lN1zLobWZZVZaVAq/iGRFd1D5Q25uPbIzwE6yrbrw2LsDDK5Kw5OsbF/pjDwsHxhBeQa/Q3kP2YgECi78IyaBjVi1X1p/WbrbvQdJ2JfTV++P28wiJF8pmjaj83nHs+8VKtTcBsODj8jhG683XFdgRHo9kW8V/DwZ9cYhEb+x+CzQPTsLPpnROHLbnxzhKc2WJ7BNgJHJrVHAlDDHdTnaFBrWbK/ct9aDURoOKWhAlRmKoh+D0WeSP4/SaD4Rwt4W48OGizTem+suE7MG9IioGhIJFD9CFjPSIkr9UWnnXt+OA0xSozUO/VE2qbIUTZmwB9fPlQXegJIAw8lLsa24hrjq+zorH6wGs/H52vBQkW2O9rG7Hik04oL1AxWeZLghXL8ggACByi10vc5eWD+F76gD36gfTjaDa2gP8yg7nHEiBqk8TZkYovjgU4g3IEPEQmRg5zKrEa4z0t7Ej5oapXKi9Q3VSALpQH9zgJMQMR5xmhEgaEJQdscipyeXkWalKgeVoasITTIaRwHT6pfzjkOUw4xKn7PCAGHwHGRE20VmjDEA1dIDihrcT5kq6YbwBY5RPSOz8O941paOR0zfEgHWNNe/WhpS0oPAhh5Cbsq8Mcd5WJzltqsYV56/qO2x0awP6E/xdAss2Inia8ZhoYB51wJsZfS80+22IQSwegliL+EavoUSk/9bdeyhg2zDA/IjvKzh3QQIPE+J1TfttZBLf5ixTpgEWKk7xlVSQBVi5/QZhFKdSK7Md9vZbgShwV7YJRZTMU4FkmQITWVm8fWaBQKVD7CKFOU2+5BJk+J+fxzVDrDXLA2ZKdzCbFuIjMjUIy7EFcwcFQSq3TZVedtxTXmlymXm0ST4PuXagp01Ukpy6ws6azzNXbWt33gk+4YIKfwRvLchEd0RK0PnKFrGu6pUeFm49O4wXnbI4QafY5Fd+qUuYHwXkOIz2l8fE6F0NFQ/7ipEFWXD+Wb1fy4yQh+nBtt2NYOdtJ4f12nAASGmXkI7eG3ugIfyKIj0/TCXTRZAzE3KLQ6b7Xa0rYXtS1hpVh56HBY+u1VR9Qsa1AvipnHUz0P40+4Lxj+jLEC1ZP0FbrJylFwizkwEISOQo5ZrkSe+y8yCsAzm7Xb5Z7a90qe1unU75tuf9QmWD7vMa7uv3sWFHTv1WZSYyXobGXl6ZMwdWOO3xefkW91e2cRBwoKUpg7gdOrbuUlt11t26hzFQwWMz2xVkmgUrg1uH0pkyHytd3uee4aApfZ2n1hYSE25+rnmzje/74pwqsGGTL4oXZS9H/g+T+KO2qEEy/NLA1+LqpeCarvUvu1TF7SjuzKchrQ2FYn5v/S9L0zMUnmN0AYCqgmL+tYrKjpH0xBj3liXxE/zNKWxHvjvztohw52zPQEn9RvLtoNEyClE6Befd0SX0o4vbhj2BA7waDg69DCufU1E4HoexJgMmH7OFxH/JrWm4bncM5GhePavXz2FdkYjiBpnHdkQTQ9y43Oqtz1TqOmLXXGsT0PkiXnkyavLRee7Pau8Ouvy1/DcV5xN0hPT0z7XgzsXBhnKe2cg2NdFYg9vT5ue7n/V3DbK7RnKgCQtfu616cI="
     HOST = "api.example.com"
     TIMESTAMP = 1765440000
     NONCE = "550e8400-e29b-41d4-a716-446655440000"
-    GET_SIG = "2gPIfRevGMlYJnxngXzEnmSliT9PuVOvyWlYneVrXNZJClezsPPtQsdeP7y6ifdXzoeoZCMsvog76goE82Kjxg=="
-    POST_SIG = "TlLRrUq6IhkLU3LZa9e/MzN+SbAtoNiXIG6pk0U01BItGmTUkvz7a8Zvf6P4tA2N6YBoPMQ4VG9692pErMKVbw=="
+    GET_SIG = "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"
+    POST_SIG = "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"
 
     def test_verifies_apple_cryptokit_get_and_post_signatures(self):
         alias_id = "0123456789abcdef"
@@ -248,8 +258,14 @@ class DeviceSigningTests(unittest.TestCase):
         self.assertTrue(
             verify_device_signature(keys, "GET", get_headers, b"", now=self.TIMESTAMP)
         )
+        self.assertTrue(
+            verify_device_signature(keys, "GET", get_headers, b"", now=self.TIMESTAMP + 15)
+        )
         self.assertFalse(
-            verify_device_signature(keys, "GET", get_headers, b"", now=self.TIMESTAMP + 120)
+            verify_device_signature(keys, "GET", get_headers, b"", now=self.TIMESTAMP + 16)
+        )
+        self.assertFalse(
+            verify_device_signature(keys, "GET", get_headers, b"", now=self.TIMESTAMP - 16)
         )
         # Wrong host or missing host is rejected
         self.assertFalse(
@@ -310,6 +326,45 @@ class DeviceSigningTests(unittest.TestCase):
         self.assertFalse(
             verify_device_signature(keys, "POST", post_headers, b'["rooms"]', now=self.TIMESTAMP)
         )
+
+    def test_rejects_signature_created_without_required_context(self):
+        import base64
+        import hashlib
+
+        priv = MLDSA65PrivateKey.generate()
+        raw_pub = priv.public_key().public_bytes_raw()
+        key_id = hashlib.sha256(raw_pub).hexdigest()[:16]
+        keys = parse_device_keys_json(
+            json.dumps({key_id: base64.b64encode(raw_pub).decode("ascii")})
+        )
+        empty_hash = hashlib.sha256(b"").hexdigest()
+        canonical = f"GET\n{self.HOST}\n{key_id}\n{self.TIMESTAMP}\n{self.NONCE}\n{empty_hash}".encode("utf-8")
+
+        sig_no_ctx = priv.sign(canonical)
+        headers = {
+            "Host": self.HOST,
+            "X-PowerWrist-Key-Id": key_id,
+            "X-PowerWrist-Timestamp": str(self.TIMESTAMP),
+            "X-PowerWrist-Nonce": self.NONCE,
+            "X-PowerWrist-Signature": base64.b64encode(sig_no_ctx).decode("ascii"),
+        }
+        self.assertFalse(verify_device_signature(keys, "GET", headers, b"", now=self.TIMESTAMP))
+
+        sig_with_ctx = priv.sign(canonical, context=b"PowerWrist-Request-v1")
+        headers["X-PowerWrist-Signature"] = base64.b64encode(sig_with_ctx).decode("ascii")
+        self.assertTrue(verify_device_signature(keys, "GET", headers, b"", now=self.TIMESTAMP))
+
+    def test_loads_and_validates_device_keys_json_file(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            keys_file = Path(tmpdir) / "device-keys.json"
+            keys_file.write_text(json.dumps({self.KEY_ID: self.PUBLIC_KEY_B64}), encoding="utf-8")
+            loaded = load_device_keys_file(keys_file)
+            self.assertEqual(loaded, {self.KEY_ID: self.PUBLIC_KEY_B64})
+
+            bad_file = Path(tmpdir) / "bad.json"
+            bad_file.write_text(json.dumps({self.KEY_ID: "not-a-valid-key"}), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                load_device_keys_file(bad_file)
 
     def test_normalize_host_edge_cases(self):
         self.assertEqual(normalize_host("API.Example.COM"), "api.example.com")

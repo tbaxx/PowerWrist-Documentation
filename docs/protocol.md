@@ -15,7 +15,7 @@ The `/` path in [OpenAPI](../openapi.yaml) represents that configured endpoint.
 | Subsequent requests | `POST`, with `Content-Type: application/json` |
 | POST body | A JSON array of strings containing the complete current path |
 | Successful response | HTTP `200`, with a JSON array of prompt items |
-| Authentication | One optional user-configured HTTP header and/or optional per-device ECDSA P-256 signature headers, sent on both methods |
+| Authentication | One optional user-configured HTTP header and/or optional per-device ML-DSA-65 signature headers, sent on both methods |
 | Timeout | Client request timeout is 10 seconds; respond promptly |
 | Failure | Non-`200` responses show the HTTP status code and a short JSON/plain-text error message if provided |
 
@@ -30,12 +30,13 @@ does not add `Bearer`. Choose a dedicated authentication header rather than
 overriding `Content-Type` or another transport header. Your backend decides how
 to validate it and authorize requests.
 
-For stronger per-device authentication without sending a static secret over the
-wire, PowerWrist 2.3+ also supports optional **Device Request Signing** using
-per-device ECDSA P-256 keys (`X-PowerWrist-Key-Id`, `X-PowerWrist-Timestamp`,
-`X-PowerWrist-Nonce`, `X-PowerWrist-Signature`). Device signing applies only to
-saved custom backends (never the demo backend) and can be used alone or
-alongside a static header. See [Device request signing](device-signing.md).
+For stronger post-quantum per-device authentication without sending a static
+secret over the wire, PowerWrist 2.3+ also supports optional **Device Request
+Signing** using per-device Secure Enclave ML-DSA-65 (FIPS 204) keys
+(`X-PowerWrist-Key-Id`, `X-PowerWrist-Timestamp`, `X-PowerWrist-Nonce`,
+`X-PowerWrist-Signature`). Device signing applies only to saved custom backends
+(never the demo backend) and can be used alone or alongside a static header.
+See [Device request signing](device-signing.md).
 
 ## State
 
@@ -224,7 +225,9 @@ Use `nextPrompt: "confirm"`. On entry, return one continuation item whose
 `text` describes what the user will confirm (rendered as plain text, not
 Markdown). The opening item's `nextPromptTitle` sets the navigation title, and
 `nextPromptMessage` is displayed above the confirmation text on iPhone, iPad,
-and Apple Watch.
+and Apple Watch. On iOS/iPadOS, tapping **Next** prompts for Touch ID or Face ID
+(with device passcode fallback) before proceeding; on watchOS, tapping **Next**
+proceeds immediately.
 
 For a menu item `restart`, the entry request is `["restart"]`. Return a
 confirmation description without performing the action. Only the next state,

@@ -1,4 +1,9 @@
-"""Small, read-only PowerWrist backend using only the Python standard library."""
+"""Small, read-only PowerWrist reference backend.
+
+Runs with the Python standard library alone for static-header authentication,
+and uses ``cryptography>=50`` (FIPS 204 ML-DSA-65) when device request signing
+is enabled via ``POWERWRIST_DEVICE_KEYS_FILE``.
+"""
 
 from __future__ import annotations
 
@@ -8,6 +13,7 @@ import hmac
 import json
 import math
 import os
+from pathlib import Path
 import re
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -15,22 +21,12 @@ from urllib.parse import unquote
 
 ENDPOINT = "/powerwrist"
 MAX_BODY_BYTES = 16_384
-DEFAULT_MAX_SKEW_SECONDS = 60
+DEFAULT_MAX_SKEW_SECONDS = 15
 TIMESTAMP_RE = re.compile(r"^\d{1,16}$")
 
-# NIST P-256 (secp256r1) parameters and RFC 5480 uncompressed SPKI DER prefix
-_P256_P = 0xFFFFFFFF00000001000000000000000000000000FFFFFFFFFFFFFFFFFFFFFFFF
-_P256_A = _P256_P - 3
-_P256_B = 0x5AC635D8AA3A93E7B3EBBD55769886BC651D06B0CC53B0F63BCE3C3E27D2604B
-_P256_N = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
-_P256_G = (
-    0x6B17D1F2E12C4247F8BCE6E563A440F277037D812DEB33A0F4A13945D898C296,
-    0x4FE342E2FE1A7F9B8EE7EB4A7C0F9E162BCE33576B315ECECBB6406837BF51F5,
-    1,
-)
-_P256_SPKI_PREFIX = bytes.fromhex(
-    "3059301306072a8648ce3d020106082a8648ce3d030107034200"
-)
+MLDSA65_PUBLIC_KEY_BYTES = 1952
+MLDSA65_SIGNATURE_BYTES = 3309
+SIGNATURE_CONTEXT = b"PowerWrist-Request-v1"
 FEATURES = {"a&b": "Feature A & B", "c+d": "Feature C + D", "plain": "Plain feature"}
 DEVICES_PAGE_SIZE = 3
 PAGE_TOKEN_RE = re.compile(r"^page:([1-9]\d*)$")
@@ -250,84 +246,35 @@ def process_state(state: object) -> list[dict]:
     raise ValueError("Invalid state or value")
 
 
-def _p256_double(point):
-    if point is None:
-        return None
-    x1, y1, z1 = point
-    if y1 == 0:
-        return None
-    y1_sq = (y1 * y1) % _P256_P
-    s = (4 * x1 * y1_sq) % _P256_P
-    z1_sq = (z1 * z1) % _P256_P
-    m = (3 * (x1 - z1_sq) * (x1 + z1_sq)) % _P256_P
-    x3 = (m * m - 2 * s) % _P256_P
-    y3 = (m * (s - x3) - 8 * y1_sq * y1_sq) % _P256_P
-    z3 = (2 * y1 * z1) % _P256_P
-    return (x3, y3, z3)
+def _import_mldsa65():
+    try:
+        from cryptography.exceptions import InvalidSignature
+        from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PublicKey
+    except ImportError as exc:
+        raise RuntimeError(
+            "Install cryptography>=50 (with FIPS 204 ML-DSA-65 support) to verify device signatures."
+        ) from exc
+    return MLDSA65PublicKey, InvalidSignature
 
 
-def _p256_add(p1, p2):
-    if p1 is None:
-        return p2
-    if p2 is None:
-        return p1
-    x1, y1, z1 = p1
-    x2, y2, z2 = p2
-    z1_sq = (z1 * z1) % _P256_P
-    z2_sq = (z2 * z2) % _P256_P
-    u1 = (x1 * z2_sq) % _P256_P
-    u2 = (x2 * z1_sq) % _P256_P
-    s1 = (y1 * z2 * z2_sq) % _P256_P
-    s2 = (y2 * z1 * z1_sq) % _P256_P
-    if u1 == u2:
-        return None if s1 != s2 else _p256_double(p1)
-    h = (u2 - u1) % _P256_P
-    r = (s2 - s1) % _P256_P
-    h_sq = (h * h) % _P256_P
-    h_cu = (h * h_sq) % _P256_P
-    u1_h_sq = (u1 * h_sq) % _P256_P
-    x3 = (r * r - h_cu - 2 * u1_h_sq) % _P256_P
-    y3 = (r * (u1_h_sq - x3) - s1 * h_cu) % _P256_P
-    z3 = (h * z1 * z2) % _P256_P
-    return (x3, y3, z3)
-
-
-def _p256_mul(scalar: int, point):
-    result_pt = None
-    addend = point
-    while scalar:
-        if scalar & 1:
-            result_pt = _p256_add(result_pt, addend)
-        addend = _p256_double(addend)
-        scalar >>= 1
-    return result_pt
-
-
-def parse_p256_public_key(encoded: str) -> tuple[int, int] | None:
-    """Parse a Base64 SPKI DER or PEM NIST P-256 public key into an affine (x, y) point."""
+def parse_mldsa65_public_key(encoded: str):
+    """Parse a Base64-encoded raw 1,952-byte FIPS 204 ML-DSA-65 public key."""
     if not isinstance(encoded, str):
         return None
-    cleaned = encoded.strip()
-    if "-----BEGIN PUBLIC KEY-----" in cleaned:
-        cleaned = "".join(
-            line.strip() for line in cleaned.splitlines()
-            if line.strip() and not line.strip().startswith("-----")
-        )
-    else:
-        cleaned = "".join(cleaned.split())
+    cleaned = "".join(encoded.split())
+    if not cleaned:
+        return None
     try:
-        der = base64.b64decode(cleaned, validate=True)
+        raw = base64.b64decode(cleaned, validate=True)
     except ValueError:
         return None
-    if len(der) != 91 or not der.startswith(_P256_SPKI_PREFIX) or der[26] != 0x04:
+    if len(raw) != MLDSA65_PUBLIC_KEY_BYTES:
         return None
-    x = int.from_bytes(der[27:59], "big")
-    y = int.from_bytes(der[59:91], "big")
-    if not (0 <= x < _P256_P and 0 <= y < _P256_P):
+    MLDSA65PublicKey, _ = _import_mldsa65()
+    try:
+        return MLDSA65PublicKey.from_public_bytes(raw)
+    except Exception:
         return None
-    if (y * y - (x * x * x + _P256_A * x + _P256_B)) % _P256_P != 0:
-        return None
-    return (x, y)
 
 
 def normalize_host(raw_host: str | None) -> str | None:
@@ -366,7 +313,7 @@ def normalize_host(raw_host: str | None) -> str | None:
 
 
 def verify_device_signature(
-    device_keys: dict[str, tuple[int, int]],
+    device_keys: dict[str, object],
     method: str,
     headers,
     body_bytes: bytes,
@@ -375,7 +322,7 @@ def verify_device_signature(
     max_skew_seconds: int = DEFAULT_MAX_SKEW_SECONDS,
     now: int | None = None,
 ) -> bool:
-    """Verify PowerWrist X-PowerWrist-* ECDSA P-256 headers over METHOD/HOST/KEY_ID/TIMESTAMP/NONCE/SHA256(BODY)."""
+    """Verify PowerWrist X-PowerWrist-* ML-DSA-65 headers over METHOD/HOST/KEY_ID/TIMESTAMP/NONCE/SHA256(BODY)."""
     key_id = (headers.get("X-PowerWrist-Key-Id") or "").strip()
     timestamp_str = (headers.get("X-PowerWrist-Timestamp") or "").strip()
     nonce = (headers.get("X-PowerWrist-Nonce") or "").strip()
@@ -388,8 +335,8 @@ def verify_device_signature(
     if not host:
         return False
 
-    public_point = device_keys.get(key_id)
-    if public_point is None or not TIMESTAMP_RE.match(timestamp_str):
+    public_key = device_keys.get(key_id)
+    if public_key is None or not TIMESTAMP_RE.match(timestamp_str):
         return False
     if not nonce or len(nonce) > 128 or not all(33 <= ord(c) <= 126 for c in nonce):
         return False
@@ -400,41 +347,42 @@ def verify_device_signature(
         signature = base64.b64decode(signature_b64, validate=True)
     except ValueError:
         return False
-    if len(signature) != 64:
-        return False
-    r = int.from_bytes(signature[:32], "big")
-    s = int.from_bytes(signature[32:], "big")
-    if not (1 <= r < _P256_N and 1 <= s < _P256_N):
+    if len(signature) != MLDSA65_SIGNATURE_BYTES:
         return False
 
+    _, InvalidSignature = _import_mldsa65()
     body_sha256 = hashlib.sha256(body_bytes).hexdigest()
     canonical = f"{method.upper()}\n{host}\n{key_id}\n{timestamp_str}\n{nonce}\n{body_sha256}".encode("utf-8")
-    z = int.from_bytes(hashlib.sha256(canonical).digest(), "big")
-    w = pow(s, -1, _P256_N)
-    u1 = (z * w) % _P256_N
-    u2 = (r * w) % _P256_N
-    qx, qy = public_point
-    point = _p256_add(_p256_mul(u1, _P256_G), _p256_mul(u2, (qx, qy, 1)))
-    if point is None:
+    try:
+        public_key.verify(signature, canonical, context=SIGNATURE_CONTEXT)
+        return True
+    except InvalidSignature:
         return False
-    x, _, z_coord = point
-    affine_x = (x * pow((z_coord * z_coord) % _P256_P, -1, _P256_P)) % _P256_P
-    return affine_x % _P256_N == r
 
 
-def parse_device_keys_json(raw: str) -> dict[str, tuple[int, int]]:
+def parse_device_keys_json(raw: str) -> dict[str, object]:
     data = json.loads(raw)
     if not isinstance(data, dict) or not data:
-        raise ValueError("POWERWRIST_DEVICE_KEYS must be a non-empty JSON object")
-    parsed: dict[str, tuple[int, int]] = {}
+        raise ValueError("Device keys JSON must be a non-empty object")
+    parsed: dict[str, object] = {}
     for key_id, encoded in data.items():
         if not isinstance(key_id, str) or not key_id.strip():
             raise ValueError("Device key IDs must be non-empty strings")
-        point = parse_p256_public_key(encoded)
-        if point is None:
-            raise ValueError(f"Invalid P-256 public key for key ID {key_id!r}")
-        parsed[key_id.strip()] = point
+        public_key = parse_mldsa65_public_key(encoded)
+        if public_key is None:
+            raise ValueError(f"Invalid ML-DSA-65 public key for key ID {key_id!r}")
+        parsed[key_id.strip()] = public_key
     return parsed
+
+
+def load_device_keys_file(path: str | os.PathLike[str]) -> dict[str, str]:
+    raw = Path(path).read_text(encoding="utf-8")
+    data = json.loads(raw)
+    if not isinstance(data, dict) or not data:
+        raise ValueError("POWERWRIST_DEVICE_KEYS_FILE must contain a non-empty JSON object")
+    # Validate eagerly so misconfigured files fail at startup.
+    parse_device_keys_json(raw)
+    return data
 
 
 def make_handler(
@@ -446,7 +394,7 @@ def make_handler(
     if not api_key and not device_keys:
         raise ValueError("An API key or device public keys are required")
     expected_key = api_key.encode("utf-8") if api_key else None
-    parsed_device_keys: dict[str, tuple[int, int]] | None = None
+    parsed_device_keys: dict[str, object] | None = None
     if device_keys is not None:
         parsed_device_keys = parse_device_keys_json(json.dumps(device_keys))
 
@@ -531,10 +479,12 @@ def make_handler(
 
 def main():
     api_key = os.environ.get("POWERWRIST_API_KEY", "")
-    raw_device_keys = os.environ.get("POWERWRIST_DEVICE_KEYS", "").strip()
-    device_keys = json.loads(raw_device_keys) if raw_device_keys else None
+    device_keys_file = os.environ.get("POWERWRIST_DEVICE_KEYS_FILE", "").strip()
+    device_keys = load_device_keys_file(device_keys_file) if device_keys_file else None
     if not api_key and not device_keys:
-        raise SystemExit("Set POWERWRIST_API_KEY and/or POWERWRIST_DEVICE_KEYS before starting the example.")
+        raise SystemExit(
+            "Set POWERWRIST_API_KEY and/or POWERWRIST_DEVICE_KEYS_FILE before starting the example."
+        )
     expected_host = os.environ.get("POWERWRIST_EXPECTED_HOST", "").strip() or None
     host = os.environ.get("POWERWRIST_HOST", "127.0.0.1")
     port = int(os.environ.get("POWERWRIST_PORT", "8080"))

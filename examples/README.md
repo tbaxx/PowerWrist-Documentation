@@ -2,10 +2,12 @@
 
 [Back to the guide](../README.md)
 
-[backend.py](backend.py) is a Python 3.10+ reference backend with no third-party
-dependencies. It demonstrates all six prompt types, a direct result, a
+[backend.py](backend.py) is a Python 3.10+ reference backend that runs with the
+standard library alone for static-header authentication, and uses the optional
+`cryptography>=50` package (with FIPS 204 ML-DSA-65 support) when device request
+signing is enabled. It demonstrates all six prompt types, a direct result, a
 continuation response before input, pagination and in-list sorting, header
-authentication, and state validation.
+authentication, device signature verification, and state validation.
 All actions are simulations; it does not persist notes, change devices, or
 restart services.
 
@@ -78,11 +80,12 @@ Replace the simulated final results in `process_state` with your own authorized
 operations. Keep entry requests read-only. Add durable action deduplication
 where a repeated submission could cause an unwanted second action. The sample's
 single API key authenticates one integration; it is not a multi-user
-authorization model. You can also set `POWERWRIST_DEVICE_KEYS` to a JSON map of
-`{key_id: public_key}` copied from PowerWrist's **Settings → Device Request
-Signing** to verify per-device ECDSA P-256 request signatures (alone or
-alongside `POWERWRIST_API_KEY`), and optionally set `POWERWRIST_EXPECTED_HOST`
-to pin the expected `host[:port]` authority when running behind a reverse proxy.
+authorization model. You can also save the `{key_id: public_key}` JSON map
+exported from PowerWrist's **Settings → Device Request Signing** to a file and
+set `POWERWRIST_DEVICE_KEYS_FILE` to its path to verify per-device FIPS 204
+ML-DSA-65 request signatures (alone or alongside `POWERWRIST_API_KEY`; requires
+`cryptography>=50`), and optionally set `POWERWRIST_EXPECTED_HOST` to pin the
+expected `host[:port]` authority when running behind a reverse proxy.
 See [device request signing](../docs/device-signing.md).
 
 The sample limits request bodies to 16 KiB. Notes must be nonblank and at most
@@ -99,5 +102,6 @@ python3 -m unittest discover -s examples -p 'test_*.py' -v
 ```
 
 The checks exercise the sample's HTTP contract and complete state paths without
-contacting any external service. Encryption checks run when the optional
-dependency is installed; otherwise they are reported as skipped.
+contacting any external service. Optional encryption checks (`pycryptodome`) and
+ML-DSA-65 device signing checks (`cryptography>=50`) run when those dependencies
+are installed; otherwise they are reported as skipped.
