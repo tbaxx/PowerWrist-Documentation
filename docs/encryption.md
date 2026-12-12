@@ -160,5 +160,6 @@ mode or adding fields to the envelope would require coordinated client support.
 | Surface | Mechanism | Post-quantum / compliance notes |
 | --- | --- | --- |
 | Backend transport | HTTPS, TLS 1.3 minimum (`URLSession`) | Client enforces HTTPS-only URLs and TLS 1.3 minimum; iOS/watchOS 26.6 negotiates hybrid PQC key exchange (`X25519MLKEM768`) when supported by the server. Backend TLS termination and PKI certificates must be configured separately. |
+| Optional device request signing | FIPS 204 ML-DSA-65 (`CryptoKit` / Secure Enclave) | Per-device NIST Level 3 post-quantum signatures (context `PowerWrist-Request-v1`, raw 1,952-byte public keys, 3,309-byte signatures) for saved custom backends only; private keys stay in each device's Secure Enclave and never sync through iCloud. See [Device request signing](device-signing.md). |
 | Optional field encryption | AES-256-CBC or AES-128-CBC with PKCS#7 padding (`CommonCrypto`) | 32-byte (AES-256, CNSA 2.0 key size, recommended) or 16-byte (AES-128, legacy) shared key, random 16-byte IV per field, unauthenticated (no MAC). |
 | Sync & distribution | CloudKit, WatchConnectivity, Apple code signing | Managed by Apple OS and distribution infrastructure. |

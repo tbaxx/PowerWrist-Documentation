@@ -139,8 +139,9 @@ day) on the response bucket as an automatic safety net.
 ### Scope permissions and isolate the worker
 
 - **Public edge auth:** validate your configured authentication header (such as
-  `X-API-Key` or `Authorization`) at the public edge on **both** `GET` and
-  `POST` so unauthenticated callers cannot enqueue jobs.
+  `X-API-Key` or `Authorization`) and/or verify [per-device ML-DSA-65 request
+  signatures](device-signing.md) at the public edge on **both** `GET` and `POST`
+  so unauthenticated callers cannot enqueue jobs.
 - **Least-privilege IAM:** grant the relay function only `sqs:SendMessage` on
   the request queue, `s3:GetObject` on the response bucket, and invoke
   permission on the cleanup function. Grant the on-prem worker only

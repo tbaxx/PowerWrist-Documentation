@@ -54,7 +54,7 @@ text, credentials entered into prompts, and precise coordinates.
 | Symptom | Likely cause and check |
 | --- | --- |
 | Invalid Endpoint / Invalid value for endpoint | Endpoint is not a valid `https://` URL with a host. Plain `http://` URLs are rejected in Settings and at request time. |
-| Invalid HTTP Response code | A non-200 status reached the client. Check routing, authentication, proxy behavior, and backend errors. A 201 or 204 is also rejected. |
+| HTTP status error (e.g., `HTTP 401: Unauthorized`) | A non-200 status reached the client. Check routing, authentication headers, device signature verification (key ID, raw 1,952-byte ML-DSA-65 public key, `PowerWrist-Request-v1` context, host authority, and ±15s clock skew), proxy behavior, and backend errors. A 201 or 204 is also rejected. |
 | Invalid JSON payload or a decoding error | Response is not an array, required fields are missing, field types are wrong, or a prompt/property enum value is unsupported. |
 | Invalid value for Prompt / PromptProperty | Check spelling and case against the [protocol enums](protocol.md#prompt-items). |
 | Result is empty | The backend returned `[]`; check the exact state path sent to that screen. |
@@ -65,11 +65,14 @@ text, credentials entered into prompts, and precise coordinates.
 | No Encryption Key | A response item is marked encrypted or text encryption is required, but the app has no configured key. |
 | Invalid Ciphertext or Encryption Key | Check the shared key, standard Base64, 16-byte IV, nonempty block-aligned ciphertext, UTF-8, and encryption of all supplied display fields. |
 | Timeout or connection failure | Respond within the 10-second request timeout; check device reachability, DNS, HTTPS certificate trust, and proxy latency. |
-| iPhone works; watch does not | Verify the watch's saved connection settings and network reachability separately. |
+| Secure Enclave ML-DSA-65 signing is unavailable | Device signing on physical devices requires Secure Enclave ML-DSA-65 hardware support (no software fallback on devices). |
+| iPhone works; watch does not | Verify the watch's saved connection settings, independent Watch device signing key registration, and network reachability separately. |
 
 Raw decoding errors may be shown instead of a single generic JSON error.
-HTTP error bodies, including a backend's detailed JSON message, are not
-displayed to users.
+On non-200 HTTP responses, PowerWrist 2.3+ displays the status code and a short
+error message extracted from JSON (`error`, `message`, `detail`, or
+`error_description`) or plain-text bodies (skipping HTML pages), so keep error
+messages concise and free of sensitive details.
 
 ## Check the reference examples
 
@@ -80,7 +83,8 @@ python3 -m unittest discover -s examples -p 'test_*.py' -v
 ```
 
 This checks the reference backend's HTTP behavior, state validation, and flow
-paths. The optional encryption suite requires PyCryptodome; see its
-[setup instructions](encryption.md#python-helpers). These checks do not exercise
+paths. Optional encryption checks require PyCryptodome (see its
+[setup instructions](encryption.md#python-helpers)), and optional ML-DSA-65
+device signing checks require `cryptography>=50`. These checks do not exercise
 the native app, actual device networking, settings delivery, or location
 permissions. Verify those through the client checks above.
