@@ -27,7 +27,13 @@ TIMESTAMP_RE = re.compile(r"^\d{1,16}$")
 MLDSA65_PUBLIC_KEY_BYTES = 1952
 MLDSA65_SIGNATURE_BYTES = 3309
 SIGNATURE_CONTEXT = b"PowerWrist-Request-v1"
+ROOMS = (
+    ("kitchen", "Kitchen", "fork.knife"),
+    ("office", "Office", "desktopcomputer"),
+)
+ROOMS_BY_ID = {room_id: label for room_id, label, _icon in ROOMS}
 FEATURES = {"a&b": "Feature A & B", "c+d": "Feature C + D", "plain": "Plain feature"}
+FEATURE_ICONS = {"a&b": "a.circle", "c+d": "c.circle", "plain": "star.circle"}
 DEVICES_PAGE_SIZE = 3
 PAGE_TOKEN_RE = re.compile(r"^page:([1-9]\d*)$")
 DEFAULT_DEVICE_SORT = "name"
@@ -57,24 +63,27 @@ def result(item_id: str, text: str) -> list[dict]:
 
 def menu() -> list[dict]:
     return [
-        {"id": "rooms", "text": "Room status", "nextPrompt": "choice",
-         "nextPromptTitle": "Choose a room"},
+        {"id": "rooms", "text": "Room status", "icon": "house.fill",
+         "nextPrompt": "choice", "nextPromptTitle": "Choose a room"},
         {"id": "devices", "text": "Browse devices", "icon": "list.bullet",
          "nextPrompt": "choice", "nextPromptTitle": "Devices"},
-        {"id": "note", "text": "Preview a note", "nextPrompt": "text",
-         "nextPromptTitle": "Note", "nextPromptMessage": "Enter a short note.",
+        {"id": "note", "text": "Preview a note", "icon": "note.text",
+         "nextPrompt": "text", "nextPromptTitle": "Note",
+         "nextPromptMessage": "Enter a short note.",
          "nextPromptProperties": ["requireNonEmptyText"]},
-        {"id": "temperature", "text": "Set temperature", "nextPrompt": "integer",
-         "icon": "thermometer.medium", "nextPromptTitle": "Temperature",
+        {"id": "temperature", "text": "Set temperature", "icon": "thermometer.medium",
+         "nextPrompt": "integer", "nextPromptTitle": "Temperature",
          "nextPromptMessage": "Choose a value from 0 to 100.",
          "nextPromptInitialValue": 21},
-        {"id": "check_in", "text": "Preview check-in", "nextPrompt": "location",
-         "nextPromptTitle": "Check-in", "nextPromptMessage": "Confirm your location."},
-        {"id": "restart", "text": "Preview restart", "nextPrompt": "confirm",
-         "nextPromptTitle": "Restart?", "nextPromptMessage": "This is a simulation."},
-        {"id": "features", "text": "Choose features", "nextPrompt": "multiChoice",
-         "nextPromptTitle": "Features"},
-        {"id": "status", "text": "Service status"},
+        {"id": "check_in", "text": "Preview check-in", "icon": "location.fill",
+         "nextPrompt": "location", "nextPromptTitle": "Check-in",
+         "nextPromptMessage": "Confirm your location."},
+        {"id": "restart", "text": "Preview restart", "icon": "arrow.clockwise",
+         "nextPrompt": "confirm", "nextPromptTitle": "Restart?",
+         "nextPromptMessage": "This is a simulation."},
+        {"id": "features", "text": "Choose features", "icon": "checklist",
+         "nextPrompt": "multiChoice", "nextPromptTitle": "Features"},
+        {"id": "status", "text": "Service status", "icon": "server.rack"},
     ]
 
 
@@ -204,11 +213,17 @@ def process_state(state: object) -> list[dict]:
     if len(state) == 1:
         action = state[0]
         if action == "rooms":
-            return [{"id": room, "text": room.title()} for room in ("kitchen", "office")]
+            return [
+                {"id": room_id, "text": label, "icon": icon}
+                for room_id, label, icon in ROOMS
+            ]
         if action == "features":
             # The original first option controls navigation after any selection.
             # No option has nextPrompt, so submission opens the result screen.
-            return [{"id": item_id, "text": text} for item_id, text in FEATURES.items()]
+            return [
+                {"id": item_id, "text": text, "icon": FEATURE_ICONS[item_id]}
+                for item_id, text in FEATURES.items()
+            ]
         if action in {"note", "temperature", "check_in"}:
             return result("submit_" + action, "Continue")
         if action == "restart":
@@ -219,8 +234,8 @@ def process_state(state: object) -> list[dict]:
         raise ValueError("Unexpected state length")
     action, value = state
 
-    if action == "rooms" and value in {"kitchen", "office"}:
-        return result("room_result", f"{value.title()}: all systems ready.")
+    if action == "rooms" and value in ROOMS_BY_ID:
+        return result("room_result", f"{ROOMS_BY_ID[value]}: all systems ready.")
     if action == "note" and 1 <= len(value.strip()) <= 500:
         return result("note_result", f"Note preview: {value}")
     if action == "temperature" and re.fullmatch(r"(?:0|[1-9][0-9]?|100)", value):

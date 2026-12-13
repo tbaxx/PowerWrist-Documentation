@@ -68,8 +68,25 @@ class BackendTests(unittest.TestCase):
         self.assertEqual({item.get("nextPrompt") for item in items},
                          {None, "choice", "text", "integer", "location", "confirm", "multiChoice"})
         self.assertEqual(len(items), len({item["id"] for item in items}))
+        for item in items:
+            self.assertIsInstance(item.get("icon"), str)
+            self.assertTrue(item["icon"])
         temperature = next(item for item in items if item["id"] == "temperature")
         self.assertEqual(temperature["nextPromptInitialValue"], 21)
+
+    def test_all_choice_and_multichoice_items_have_sf_symbols(self):
+        for state in (
+            ["rooms"],
+            ["devices"],
+            ["devices", "page:1"],
+            ["devices", "sort"],
+            ["features"],
+        ):
+            with self.subTest(state=state):
+                items = self.post(state)
+                for item in items:
+                    self.assertIsInstance(item.get("icon"), str)
+                    self.assertTrue(item["icon"])
 
     def test_complete_input_paths_use_values_instead_of_continuation_ids(self):
         cases = [
