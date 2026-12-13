@@ -66,7 +66,7 @@ Each row shows successive POST bodies after selecting a root item.
 | Preview a note | `["note"]` → continuation | `["note","Remember milk"]` → result |
 | Set temperature | `["temperature"]` → continuation | `["temperature","22"]` → simulated result |
 | Preview check-in | `["check_in"]` → continuation | `["check_in","59.3293,18.0686"]` → result |
-| Preview restart | `["restart"]` → confirmation text | `["restart",""]` → simulated result |
+| Preview restart | `["restart"]` → confirmation text | `["restart","confirmed"]` → simulated result |
 | Choose features | `["features"]` → options | `["features","a%26b&c+d"]` → result |
 | Service status | `["status"]` → result | No further request |
 

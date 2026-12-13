@@ -73,7 +73,7 @@ and [sample backend](examples/backend.py) for the actual payloads.
 | `text` | Entered text, or an encrypted text envelope when requested |
 | `integer` | Decimal string in the fixed range 0–100 |
 | `location` | Coordinate string: `"latitude,longitude"` |
-| `confirm` | Empty string: `""` |
+| `confirm` | Literal string: `"confirmed"` (pre-2.3 clients sent `""`) |
 | `multiChoice` | Sorted, individually percent-encoded selected IDs joined by `&` |
 
 Validate each path and value on the server, including authorization for the

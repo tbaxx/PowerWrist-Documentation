@@ -231,8 +231,9 @@ proceeds immediately.
 
 For a menu item `restart`, the entry request is `["restart"]`. Return a
 confirmation description without performing the action. Only the next state,
-`["restart", ""]`, represents confirmation. The empty string is significant:
-do not drop it or substitute the continuation item's ID.
+`["restart", "confirmed"]`, represents confirmation. The `"confirmed"` value
+is significant: do not drop it or substitute the continuation item's ID.
+(Pre-2.3 clients sent an empty string `""` instead of `"confirmed"`.)
 
 ### Multiple choice
 

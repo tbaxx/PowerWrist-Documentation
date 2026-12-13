@@ -226,7 +226,7 @@ def process_state(state: object) -> list[dict]:
     if action == "temperature" and re.fullmatch(r"(?:0|[1-9][0-9]?|100)", value):
         # In a real integration, authorize and set the desired value here.
         return result("temperature_result", f"Simulation: temperature set to {value}.")
-    if action == "restart" and value == "":
+    if action == "restart" and value == "confirmed":
         # A real non-idempotent action needs durable deduplication here.
         return result("restart_result", "Restart simulation complete.")
     if action == "check_in":

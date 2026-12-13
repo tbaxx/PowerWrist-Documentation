@@ -73,7 +73,7 @@ paths:
               integerSubmission:
                 value: [temperature, '22']
               confirmation:
-                value: [restart, '']
+                value: [restart, confirmed]
               multipleChoice:
                 summary: Selected raw IDs a&b and c+d
                 value: [features, 'a%26b&c+d']
@@ -178,8 +178,9 @@ components:
       description: |
         Complete current interaction history. Empty history uses GET instead.
         Values are choice IDs, text (possibly an encryption envelope), decimal
-        integer strings in 0-100, latitude,longitude strings, empty strings for
-        confirmations, or multiple-choice selections. For multiple choice,
+        integer strings in 0-100, latitude,longitude strings, the literal string
+        "confirmed" for confirmations (pre-2.3 clients sent ""), or multiple-choice
+        selections. For multiple choice,
         raw IDs are sorted, individually percent-encoded, and joined with &.
         Split on & before decoding each ID once; preserve literal plus signs.
         Continuation item IDs are not appended.

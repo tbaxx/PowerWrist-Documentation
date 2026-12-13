@@ -76,7 +76,7 @@ class BackendTests(unittest.TestCase):
             ("note", "Remember milk", "Note preview: Remember milk"),
             ("temperature", "22", "Simulation: temperature set to 22."),
             ("check_in", "59.3293,18.0686", "Location preview: 59.3293, 18.0686."),
-            ("restart", "", "Restart simulation complete."),
+            ("restart", "confirmed", "Restart simulation complete."),
         ]
         for action, value, expected_text in cases:
             with self.subTest(action=action):
@@ -174,7 +174,7 @@ class BackendTests(unittest.TestCase):
             None, {}, [], ["unknown"], ["temperature", 22], ["temperature", True],
             ["temperature", "-1"], ["temperature", "101"], ["temperature", "21.5"],
             ["temperature", " 22"], ["temperature", "٢٢"], ["temperature", "22", "extra"],
-            ["rooms", "bedroom"], ["restart", "yes"], ["note", ""], ["note", "   "],
+            ["rooms", "bedroom"], ["restart", ""], ["restart", "yes"], ["note", ""], ["note", "   "],
             ["note", "x" * 501], ["check_in", "NaN,0"], ["check_in", "0,inf"],
             ["check_in", "91,0"], ["check_in", "0,-181"], ["check_in", "0,0,0"],
             ["features", "unknown"], ["features", ""], ["features", "plain&plain"],

@@ -14,7 +14,7 @@ screen-entry POST and the submission POST for each flow.
 | Nested choice | Full history retained; only selected choice IDs appended |
 | Text input | Entry returns one continuation; submission appends text without that item's ID |
 | Integer input | Opening item supplies initial value; final value is a decimal string in 0–100 |
-| Confirmation | Entry has no action side effect; submission includes a trailing empty string |
+| Confirmation | Entry has no action side effect; submission includes a trailing `"confirmed"` |
 | Multiple choice | First option controls navigation even when unselected; selection occupies one state element |
 | Location | Entry precedes submission; submission has two finite in-range coordinates |
 | Final result | Final POST returns one item with user-facing text |
@@ -59,7 +59,7 @@ text, credentials entered into prompts, and precise coordinates.
 | Invalid value for Prompt / PromptProperty | Check spelling and case against the [protocol enums](protocol.md#prompt-items). |
 | Result is empty | The backend returned `[]`; check the exact state path sent to that screen. |
 | Input appears but cannot continue | Its entry response was empty, required text is empty, a location is unavailable, or required text encryption cannot run. |
-| Action happens before confirmation | The backend executes on `["restart"]` instead of waiting for `["restart",""]`. |
+| Action happens before confirmation | The backend executes on `["restart"]` instead of waiting for `["restart","confirmed"]`. |
 | Integer starts at zero | Initial value is missing/null, was put on the continuation item, or the client does not support the field. |
 | Multiple choice follows an unexpected screen | The original first option's navigation fields control the next screen, including when it is unselected. |
 | No Encryption Key | A response item is marked encrypted or text encryption is required, but the app has no configured key. |
